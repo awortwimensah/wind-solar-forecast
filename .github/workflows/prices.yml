@@ -1,0 +1,35 @@
+name: World electricity prices
+
+on:
+  schedule:
+    # 13:17 UTC catches the European day-ahead results, 19:17 UTC the NYISO and AEMO daily files
+    - cron: "17 1,7,13,19 * * *"
+  workflow_dispatch:             # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-commit             # shared with the forecast workflow so pushes never collide
+  cancel-in-progress: false
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download prices (standard library only, no pip install)
+        run: python backend/prices.py
+      - name: Commit new prices
+        run: |
+          git config user.name  "forecast-bot"
+          git config user.email "forecast-bot@users.noreply.github.com"
+          git add docs/data/prices.json
+          git diff --cached --quiet && exit 0
+          git commit -m "prices $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase --autostash
+          git push

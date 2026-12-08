@@ -31,7 +31,13 @@ docs/data/forecast.json  →  docs/index.html (dashboard)
 | `backend/train.py` | Fits bias correction and ML models from your measurements |
 | `backend/physics.py` | Wind and PV conversion models (uses pvlib and windpowerlib when installed) |
 | `backend/openmeteo.py` | API client for the forecast, ensemble and historical-forecast APIs |
-| `docs/index.html` | **WindSolar Studio**: browser app for any site (GPS/map/search, any dates), with tabs for forecast, trading, storage, evaluation and site assessment |
+| `docs/index.html` | Public home page (live price card, tools, FAQ). Old links such as `/#trading` are forwarded to the Studio |
+| `docs/app.html` | **WindSolar Studio**: browser app for any site (GPS/map/search, any dates), with tabs for forecast, trading, storage, evaluation and site assessment |
+| `docs/markets.html` | **World prices**: 27 electricity markets, sortable, in 20 currencies, with spreads, negative hours and battery margins |
+| `docs/learn.html` | Plain-English guide to electricity trading (markets, access, routes to market, scam warnings) |
+| `backend/prices.py` | Collects hourly prices from free, openly licensed sources into `docs/data/prices.json` (standard library only) |
+| `.github/workflows/prices.yml` | Runs `prices.py` four times a day |
+| `docs/sitemap.xml`, `robots.txt`, `site.webmanifest`, `404.html` | Search-engine, install and error-page files |
 | `docs/plant.html` | Dashboard for your configured plant, fed by the hourly GitHub Action |
 | `docs/assets/` | App styles and JavaScript modules (physics, APIs, one file per tab) |
 | `.github/workflows/forecast.yml` | Runs the forecast every hour |
@@ -55,7 +61,27 @@ python backend/forecast.py              # writes docs/data/forecast.json
 python -m http.server -d docs 8000      # open http://localhost:8000
 ```
 
-## WindSolar Studio (docs/index.html)
+## World electricity prices (backend/prices.py)
+Browsers are blocked from several price APIs (CORS), and Energinet's API was refusing browser requests in
+December 2026. Prices are therefore collected **server side** by a GitHub Action and saved as
+`docs/data/prices.json`, which every page reads from its own domain. Each run refreshes the last 4 days and
+tomorrow, keeps 35 days of history, and keeps the old values of any source that fails.
+
+| Source | Markets | Licence |
+|---|---|---|
+| Energi Data Service (Energinet) | DE-LU, DK1, DK2, NO2, SE3, SE4 | CC BY 4.0 |
+| Energy-Charts / SMARD.de | AT, BE, CH, CZ, FR, HU, IT-North, NL, PL, SI (only zones whose data is CC BY are kept) | CC BY 4.0 |
+| Red Eléctrica (REE) | ES | free reuse with attribution |
+| Elexon BMRS market index | GB | BMRS data licence |
+| NYISO day-ahead LBMP | 4 New York zones | public market data |
+| AEMO NEMWEB | 5 Australian regions (real-time) | AEMO copyright permissions |
+| ExchangeRate-API (open access) | currency conversion | free with attribution |
+
+Run it yourself with `python backend/prices.py` (add `--full` to rebuild the 35 days). Where there is no open
+wholesale market (most of Africa and Asia), the Studio offers a **time-of-use tariff** (peak/off-peak) instead,
+so the battery optimiser still works.
+
+## WindSolar Studio (docs/app.html)
 Runs entirely in the browser. No backend is needed, so it works on GitHub Pages as it is.
 
 | Tab | What it does | Course topic |
@@ -65,11 +91,11 @@ Runs entirely in the browser. No backend is needed, so it works on GitHub Pages 
 | Availability | Maintenance and grid plans, night mode, shadow flicker, snow derate, market curtailment → technically possible vs real feed-in | Electricity markets |
 | Forecast | 4 NWP models + ECMWF/GFS/ICON ensembles → wind and PV power, P10/P50/P90, daily energy, CSV export | Regression, quantile forecasting |
 | Day-ahead trading | Offers the τ* = (λD−λ↓)/(λ↑−λ↓) quantile, compares the expected revenue of different strategies, plots the E[R(q)] curve | Electricity markets, newsvendor problem |
-| Battery storage | Backward-induction DP schedule using day-ahead prices (grid or own-plant charging); the lecture's Markov-price MDP solved by value and policy iteration | MDPs, value/policy iteration |
+| Battery storage | Presets from 13.5 kWh to 400 MWh; backward-induction DP schedule using market prices or a time-of-use tariff (grid or own-plant charging; grid arbitrage needs no forecast); annualised profit, payback and cycles; the lecture's Markov-price MDP solved by value and policy iteration | MDPs, value/policy iteration |
 | Evaluate & learn | Upload measurements → MAE/RMSE/bias/pinball → ridge regression (degree and λ chosen by blocked CV) → decision-focused learning | Regression, regularisation, validation, DFL |
 | Site assessment | Power curve (standard vs site density), Weibull fit, AEP (time series and Weibull), long-term P50/P90 from several years; one year of ERA5 → capacity factors → k-means representative days with weights, elbow plot, duration-curve check | Clustering for expansion planning |
 
-Free data sources: Open-Meteo (forecasts, archived forecasts, ensembles, ERA5), Energinet Energi Data Service (DK1/DK2/DE/NO/SE day-ahead prices),
+Free data sources: Open-Meteo (forecasts, archived forecasts, ensembles, ERA5), `docs/data/prices.json` (27 markets, see above),
 BigDataCloud (reverse geocoding of the GPS position) and OpenStreetMap tiles. The GPS button uses the browser's geolocation, which requires the
 https site (GitHub Pages provides it).
 
@@ -140,3 +166,22 @@ Daily P10/P90 are calculated from the members' daily sums. Raw ensembles are usu
 ## Licence and usage
 Open-Meteo is free for **non-commercial** use (about 10,000 calls per day; this system uses about 7 per hourly run).
 Commercial use requires an Open-Meteo API subscription. Attribution: *Weather data by Open-Meteo.com (CC BY 4.0)*.
+
+## Hosting and privacy
+On a free GitHub account, **GitHub Pages only works for public repositories**: making this repository
+private takes the site offline. Everything in `docs/` is sent to every visitor's browser anyway, so going
+private only hides the Python backend and the workflow files. Plant measurements are already kept out by
+`.gitignore`. Free ways to keep the code private:
+
+1. **Cloudflare Pages (free):** make the repository private, connect it in Cloudflare Pages with build output
+   directory `docs` and no build command, then add `windsolarstudio.com` as a custom domain (Cloudflare asks you
+   to move the domain's nameservers to Cloudflare, which is free). The free plan allows 500 builds a month, so
+   change the forecast cron to every 3 hours (`23 */3 * * *`). Private repositories get 2,000 free Action
+   minutes a month, which then covers both workflows.
+2. **Two repositories:** keep this one private and publish only the `docs/` folder to a second, public repository.
+3. **GitHub Pro** (paid) serves Pages from private repositories with no other changes.
+
+## Growing the audience
+* Register the site in **Google Search Console** and **Bing Webmaster Tools** and submit `https://windsolarstudio.com/sitemap.xml`.
+* Every page has Open Graph tags and `assets/og-image.png`, so links shared on LinkedIn, WhatsApp or X show a preview card.
+* Visits are counted with GoatCounter (privacy-friendly, no cookies): see `https://windsolarstudio.goatcounter.com`.

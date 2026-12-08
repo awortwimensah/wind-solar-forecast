@@ -8,8 +8,15 @@
 
   // Day-ahead price per delivery hour: Energinet if an area is selected, gaps filled with the
   // average price of the same hour-of-day, otherwise the flat price.
+  // Time-of-use tariff for places without an open wholesale market (peak window in site time)
+  M.inPeak = (h, from, to) => (from <= to ? h >= from && h < to : h >= from || h < to);
   M.prices = async (hours) => {
     const cfg = A.marketCfg();
+    if (cfg.area === 'tou') {
+      const t = cfg.tou;
+      return { lam: hours.map((h) => (M.inPeak(A.localHour(h), t.from, t.to) ? t.peak : t.off)), real: 0,
+        src: `time-of-use tariff: ${t.peak} €/MWh ${String(t.from).padStart(2, '0')}–${String(t.to).padStart(2, '0')} h, ${t.off} €/MWh otherwise` };
+    }
     if (cfg.area === 'manual' || !hours.length) return { lam: hours.map(() => cfg.flat), src: `flat ${cfg.flat} €/MWh`, real: 0 };
     const s = new Date(hours[0]), e = new Date(hours[hours.length - 1]);
     const key = `${cfg.area}|${A.isoDate(s)}|${A.isoDate(e)}`;
@@ -20,14 +27,15 @@
         A.toast(`Price download failed (${M.lastError}) — using flat price.`, 'warn', 10000); map = new Map(); }
     }
     const byHod = Array.from({ length: 24 }, () => []);
-    for (const [h, p] of map) byHod[new Date(h).getUTCHours()].push(p);
+    const recent = Math.max(0, ...map.keys()) - 14 * A.DAY;   // profile of the latest two weeks
+    for (const [h, p] of map) if (h >= recent) byHod[new Date(h).getUTCHours()].push(p);
     const hodMean = byHod.map((a) => A.mean(a));
     let real = 0;
     const lam = hours.map((h) => {
       if (map.has(h)) { real++; return map.get(h); }
       return hodMean[new Date(h).getUTCHours()] ?? cfg.flat;
     });
-    const src = real === hours.length ? `${cfg.area} day-ahead (Energinet)`
+    const src = real === hours.length ? `${cfg.area} market prices`
       : real ? `${cfg.area}: ${real}/${hours.length} h published, rest = hourly profile of published days`
         : M.lastError ? `${cfg.area}: download failed (${M.lastError}) — flat price`
           : `${cfg.area}: not yet published — ${map.size ? 'hourly profile of recent prices' : 'flat price'}`;

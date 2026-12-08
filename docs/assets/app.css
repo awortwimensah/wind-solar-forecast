@@ -271,3 +271,10 @@ tbody tr:hover td { background: color-mix(in srgb, var(--series-1) 7%, transpare
 .tabs { flex-wrap: wrap; overflow: visible; }
 body.no-data #tab-forecast > .card, body.no-data #tab-forecast > .row2 { display: none; }
 #runBtn { margin-top: 4px; }
+
+/* v6: brand is a link home; site navigation collapses on small screens */
+a.brand { text-decoration: none; }
+.top-links a { font-size: 13px; white-space: nowrap; }
+@media (max-width: 1100px) { .site-chip { max-width: 28vw; } }
+@media (max-width: 860px) { .top-links a:not(:first-child) { display: none; } .site-chip { display: none; } }
+#marketHint a { color: var(--accent); }

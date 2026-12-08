@@ -48,30 +48,73 @@
     return { soc, grid, profit, cycles: thru / (2 * E), buyAvg: buyE ? buy / buyE : null, sellAvg: sellE ? sell / sellE : null, feasible: V[k0] > NEG / 2 };
   };
 
+  // Typical lithium-ion (LFP) systems; users should replace these with datasheet / quote values
+  B.PRESETS = {
+    home: { bE: 0.0135, bP: 0.005, bEta: 90, bDeg: 40, bCapex: 600, bOm: 1, bLife: 12 },
+    ci: { bE: 1, bP: 0.5, bEta: 88, bDeg: 25, bCapex: 400, bOm: 1.5, bLife: 15 },
+    u1: { bE: 50, bP: 50, bEta: 86, bDeg: 20, bCapex: 350, bOm: 2, bLife: 15 },
+    u2: { bE: 100, bP: 50, bEta: 87, bDeg: 15, bCapex: 280, bOm: 2, bLife: 15 },
+    u4: { bE: 400, bP: 100, bEta: 86, bDeg: 12, bCapex: 230, bOm: 2, bLife: 20 },
+  };
+
+  // hourly delivery periods of the sidebar dates, in site time (used when no forecast has been run)
+  const periodHours = () => {
+    const { start, end } = A.period();
+    const s = A.localToUTC(A.isoDate(start) + 'T00:00'), e = A.localToUTC(A.isoDate(A.addDays(end, 1)) + 'T00:00'), out = [];
+    for (let h = s; h < e; h += A.HOUR) out.push(h);
+    return out;
+  };
+
   B.run = async () => {
-    const d = A.data; if (!d) throw new Error('Run a forecast first (Forecast tab).');
-    const { lam, src } = await A.market.prices(d.hours);
+    const d = A.data, srcSel = $('bSrc').value;
+    if (!d && srcSel !== 'grid') throw new Error('Charging from your own plant needs a forecast: press "Update forecast" first, or choose "Grid (arbitrage)".');
+    const hours = d ? d.hours : periodHours();
+    const { lam, src } = await A.market.prices(hours);
     const E = A.num('bE'), P = A.num('bP'), rte = A.clamp(A.num('bEta') / 100, 0.3, 1), s0 = A.clamp(A.num('bS0') / 100, 0, 1), deg = A.num('bDeg');
-    const srcSel = $('bSrc').value;
-    const cap = srcSel === 'grid' ? d.hours.map(() => Infinity) : d.q[srcSel].p50.map((x) => Math.max(0, x ?? 0));
+    if (!(E > 0 && P > 0)) throw new Error('Energy and power must be positive');
+    const cap = srcSel === 'grid' ? hours.map(() => Infinity) : d.q[srcSel].p50.map((x) => Math.max(0, x ?? 0));
     const r = B.dp({ prices: lam, E, P, rte, s0, deg, chargeCap: cap });
-    const labels = d.hours.map((h) => A.fmtTime(h));
-    A.chart('cSoc', 'line', [...labels, 'end'], [{ label: 'State of charge', data: r.soc, borderColor: A.series(2), fill: { target: 'origin', above: A.alpha(A.series(2), 0.12) } }],
-      { unit: 'MWh', y: { max: E } });
+
+    // small systems are easier to read in kWh / kW
+    const k = E < 1 ? 1000 : 1, uE = k > 1 ? 'kWh' : 'MWh', uP = k > 1 ? 'kW' : 'MW';
+    const labels = hours.map((h) => A.fmtTime(h));
+    A.chart('cSoc', 'line', [...labels, 'end'], [{ label: 'State of charge', data: r.soc.map((x) => x * k), borderColor: A.series(2), fill: { target: 'origin', above: A.alpha(A.series(2), 0.12) } }],
+      { unit: uE, y: { max: E * k } });
     A.chart('cBat', 'bar', labels, [
-      { label: 'Discharge (export)', data: r.grid.map((g) => (g > 0 ? g : 0)), backgroundColor: A.series(1), barPercentage: 0.9, categoryPercentage: 1 },
-      { label: 'Charge (import)', data: r.grid.map((g) => (g < 0 ? g : 0)), backgroundColor: A.series(0), barPercentage: 0.9, categoryPercentage: 1 },
-    ], { unit: 'MW', zero: false, stacked: true });
+      { label: 'Discharge (export)', data: r.grid.map((g) => (g > 0 ? g * k : 0)), backgroundColor: A.series(1), barPercentage: 0.9, categoryPercentage: 1, order: 2 },
+      { label: 'Charge (import)', data: r.grid.map((g) => (g < 0 ? g * k : 0)), backgroundColor: A.series(0), barPercentage: 0.9, categoryPercentage: 1, order: 2 },
+      { type: 'line', label: 'Price', unit: '€/MWh', data: lam, yAxisID: 'y1', borderColor: A.css('--text-secondary'), borderWidth: 1.4, stepped: 'before', order: 1 },
+    ], { unit: uP, zero: false, stacked: true,
+      scales: { y1: { position: 'right', stacked: false, grid: { display: false }, ticks: { color: A.css('--text-secondary') }, title: { display: true, text: '€/MWh', color: A.css('--text-secondary') } } } });
+
+    const money = (x) => A.fmt(x, Math.abs(x) < 100 ? 2 : 0);
     const kpi = (l, v, u, x) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}<span class="u">${u}</span></div><div class="r">${x}</div></div>`;
+    const days = hours.length / 24;
     $('bKpis').innerHTML =
-      kpi('Arbitrage profit', A.fmt(r.profit, 0), '€', `${d.hours.length} h · prices: ${src}`) +
-      kpi('Full cycles', A.fmt(r.cycles, 2), '', `${A.fmt(r.cycles / (d.hours.length / 24), 2)} per day`) +
+      kpi('Arbitrage profit', money(r.profit), '€', `${hours.length} h · ${src}`) +
+      kpi('Full cycles', A.fmt(r.cycles, 2), '', `${A.fmt(r.cycles / days, 2)} per day`) +
       kpi('Avg. buy price', A.fmt(r.buyAvg), '€/MWh', 'energy-weighted') +
       kpi('Avg. sell price', A.fmt(r.sellAvg), '€/MWh', `spread ${A.fmt((r.sellAvg ?? 0) - (r.buyAvg ?? 0))} €/MWh`);
+
+    // screening business case: the period scaled to one year
+    const capex = E * 1000 * A.num('bCapex'), om = capex * A.num('bOm') / 100, life = Math.max(1, A.num('bLife'));
+    const annual = r.profit * 365 / days, net = annual - om, cyclesYr = r.cycles * 365 / days;
+    const payback = net > 0 ? capex / net : null;
+    A.table($('bEcon'), ['Item', 'Value', 'Note'], [
+      ['Profit in the selected period', `${money(r.profit)} €`, `${A.fmt(days, 1)} days`],
+      ['Annualised profit', `${money(annual)} €/yr`, 'period × 365 / days; seasons differ, so test several periods'],
+      ['Investment (capex)', `${money(capex)} €`, `${A.fmt(E * k, k > 1 ? 1 : 0)} ${uE} × ${A.fmt(A.num('bCapex'), 0)} €/kWh`],
+      ['Operation & maintenance', `${money(om)} €/yr`, `${A.fmt(A.num('bOm'), 1)} % of capex`],
+      ['Net cash flow', `${money(net)} €/yr`, 'annualised profit − O&M'],
+      ['Simple payback', payback ? `${A.fmt(payback, 1)} years` : 'never', payback && payback <= life ? 'within the lifetime' : 'longer than the lifetime: not profitable on arbitrage alone'],
+      ['Lifetime result (undiscounted)', `${money(net * life - capex)} €`, `${A.fmt(life, 0)} years`],
+      ['Cycles per year', A.fmt(cyclesYr, 0), cyclesYr * life > 6000 ? 'above ~6,000 lifetime cycles: expect cell replacement' : 'within typical LFP cycle life'],
+    ]);
+
     const spread = Math.max(...lam) - Math.min(...lam);
     A.status('bStatus', !r.feasible ? 'Infeasible: cannot return to the start SoC with the charging source chosen.'
-      : spread < 1 ? 'Prices are flat in this period, so there is nothing to arbitrage. Select a price area (e.g. DK1) for real prices.'
-        : `Optimal by backward induction over ${d.hours.length} stages × 41 SoC levels. End SoC ≥ start SoC enforced.`, r.feasible ? 'ok' : 'error');
+      : spread < 1 ? 'Prices are flat in this period, so there is nothing to arbitrage. Choose a market or a time-of-use tariff in the sidebar.'
+        : `Optimal by backward induction over ${hours.length} stages × 41 SoC levels. End SoC ≥ start SoC enforced.${d ? '' : ' (No forecast needed for grid arbitrage.)'}`, r.feasible ? 'ok' : 'error');
   };
 
   /* ---------- lecture MDP: battery + two-state Markov price ---------- */
@@ -129,6 +172,11 @@
 
   B.init = () => {
     $('bRun').addEventListener('click', (e) => A.busy(e.target, B.run));
+    $('bPreset').addEventListener('change', () => {
+      const p = B.PRESETS[$('bPreset').value]; if (!p) return;
+      for (const [id, v] of Object.entries(p)) { $(id).value = v; $(id).dispatchEvent(new Event('change', { bubbles: true })); }
+      A.busy($('bRun'), B.run);
+    });
     $('mRun').addEventListener('click', (e) => A.busy(e.target, async () => B.runMdp()));
   };
 })(window.App);

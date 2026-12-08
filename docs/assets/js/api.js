@@ -86,17 +86,90 @@
     hourly: ['wind_speed_10m', 'wind_speed_100m', 'temperature_2m', 'surface_pressure', 'shortwave_radiation'], wind_speed_unit: 'ms', timezone: 'GMT',
   })}`)).hourly);
 
-  /* ---------- day-ahead prices (Energinet / Energi Data Service, CC BY 4.0) ---------- */
-  api.PRICE_AREAS = ['DK1', 'DK2', 'DE', 'NO1', 'NO2', 'NO3', 'NO4', 'NO5', 'SE1', 'SE2', 'SE3', 'SE4'];
-  api.suggestArea = (cc, lon, lat) => {
-    if (cc === 'DK') return lon < 11.0 ? 'DK1' : 'DK2';
-    if (cc === 'DE') return 'DE';
-    if (cc === 'SE') return lat > 65.5 ? 'SE1' : lat > 62 ? 'SE2' : lat > 57.2 ? 'SE3' : 'SE4';
-    if (cc === 'NO') return lat > 66 ? 'NO4' : lat > 62.5 ? 'NO3' : lon < 7.5 ? 'NO5' : lat < 59.5 ? 'NO2' : 'NO1';
-    return 'manual';
+  /* ---------- world electricity prices ----------
+     docs/data/prices.json is refreshed 4x a day by .github/workflows/prices.yml (backend/prices.py),
+     server side, so browser CORS limits do not matter. It holds the last ~35 days + tomorrow,
+     hourly, in EUR/MWh. Older dates fall back to the few APIs that allow browser requests. */
+  // code -> [label, region] (same list as backend/prices.py)
+  api.ZONES = {
+    'DE-LU': ['Germany & Luxembourg', 'Europe'], AT: ['Austria', 'Europe'], BE: ['Belgium', 'Europe'], CH: ['Switzerland', 'Europe'],
+    CZ: ['Czechia', 'Europe'], FR: ['France', 'Europe'], HU: ['Hungary', 'Europe'], 'IT-North': ['Italy North', 'Europe'],
+    NL: ['Netherlands', 'Europe'], PL: ['Poland', 'Europe'], SI: ['Slovenia', 'Europe'], ES: ['Spain', 'Europe'], GB: ['Great Britain', 'Europe'],
+    DK1: ['Denmark West', 'Nordics'], DK2: ['Denmark East', 'Nordics'], NO2: ['Norway South-West', 'Nordics'],
+    SE3: ['Sweden Stockholm', 'Nordics'], SE4: ['Sweden Malmö', 'Nordics'],
+    'NY-NYC': ['New York City', 'Americas'], 'NY-LONGIL': ['New York Long Island', 'Americas'], 'NY-CAPITL': ['New York Capital', 'Americas'], 'NY-WEST': ['New York West', 'Americas'],
+    'AU-NSW': ['Australia NSW', 'Asia-Pacific'], 'AU-QLD': ['Australia Queensland', 'Asia-Pacific'], 'AU-VIC': ['Australia Victoria', 'Asia-Pacific'],
+    'AU-SA': ['Australia South', 'Asia-Pacific'], 'AU-TAS': ['Australia Tasmania', 'Asia-Pacific'],
   };
-  // Returns Map(utcHourMs -> EUR/MWh). 15-min values (from Oct 2025) are averaged to hourly.
+  api.PRICE_AREAS = Object.keys(api.ZONES);
+  api.suggestArea = (cc, lon, lat) => {
+    const direct = { DE: 'DE-LU', LU: 'DE-LU', AT: 'AT', BE: 'BE', CH: 'CH', CZ: 'CZ', FR: 'FR', HU: 'HU', NL: 'NL', PL: 'PL', SI: 'SI', ES: 'ES', PT: 'ES', GB: 'GB', IE: 'GB', IT: 'IT-North', NO: 'NO2', FI: 'SE3' };
+    if (cc === 'DK') return lon < 11.0 ? 'DK1' : 'DK2';
+    if (cc === 'SE') return lat > 57.2 ? 'SE3' : 'SE4';
+    if (cc === 'US' && lat > 40.4 && lat < 45.1 && lon > -79.9 && lon < -71.8) return lat < 41 ? (lon > -73.7 ? 'NY-LONGIL' : 'NY-NYC') : lon < -76.5 ? 'NY-WEST' : 'NY-CAPITL';
+    if (cc === 'AU') return lon > 150.5 && lat > -29 ? 'AU-QLD' : lat < -39.5 ? 'AU-TAS' : lon < 141 ? 'AU-SA' : lat < -34 && lon < 150 ? 'AU-VIC' : 'AU-NSW';
+    return direct[cc] || 'tou';   // no open wholesale market: time-of-use tariff
+  };
+
+  let priceFile = null;
+  api.priceFile = () => (priceFile = priceFile || fetch('data/prices.json', { cache: 'no-cache' })
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .catch((e) => { console.warn('prices.json', e); priceFile = null; return null; }));
+  // Map(utcHourMs -> EUR/MWh) for one zone from the file
+  api.zoneSeries = (file, area) => {
+    const z = file?.zones?.[area], out = new Map();
+    if (!z) return out;
+    z.v.forEach((v, i) => { if (v != null) out.set((z.t0 + i * 3600) * 1000, v); });
+    return out;
+  };
+
+  // Browser-callable fallbacks for dates older than the file (these APIs allow CORS)
+  const hourlyAvg = (pairs) => { const acc = new Map();
+    for (const [ms, p] of pairs) { if (p == null || !isFinite(p)) continue; const h = Math.floor(ms / A.HOUR) * A.HOUR; const a = acc.get(h) || [0, 0]; a[0] += +p; a[1]++; acc.set(h, a); }
+    return new Map([...acc].map(([h, [s, n]]) => [h, s / n])); };
+  async function directGB(start, end) {
+    const fx = (await api.priceFile())?.fx?.rates?.GBP || 0.85, pairs = [];
+    for (let s = new Date(start); s <= end; s = A.addDays(s, 7)) {
+      const e = new Date(Math.min(A.addDays(s, 7).getTime(), A.addDays(end, 1).getTime()));
+      const j = await getJSON(`https://data.elexon.co.uk/bmrs/api/v1/balancing/pricing/market-index?${qs({ from: A.isoDate(s) + 'T00:00Z', to: A.isoDate(e) + 'T00:00Z', dataProviders: 'APXMIDP' })}`);
+      for (const r of j.data || []) if (r.volume) pairs.push([A.parseUTC(r.startTime), r.price / fx]);
+    }
+    return hourlyAvg(pairs);
+  }
+  async function directES(start, end) {
+    const pairs = [];
+    for (let s = new Date(start); s <= end; s = A.addDays(s, 14)) {
+      const e = new Date(Math.min(A.addDays(s, 13).getTime(), end.getTime()));
+      const j = await getJSON(`https://apidatos.ree.es/en/datos/mercados/precios-mercados-tiempo-real?${qs({ start_date: A.isoDate(s) + 'T00:00', end_date: A.isoDate(e) + 'T23:59', time_trunc: 'hour' })}`);
+      for (const inc of j.included || []) if (/spot/i.test(inc.attributes?.title || inc.type))
+        for (const v of inc.attributes.values) pairs.push([new Date(v.datetime).getTime(), v.value]);
+    }
+    return hourlyAvg(pairs);
+  }
+
+  // Returns Map(utcHourMs -> EUR/MWh) covering [start, end] as far as data exists.
   api.prices = async (area, start, end) => {
+    const file = await api.priceFile();
+    const fromFile = api.zoneSeries(file, area);
+    const z = file?.zones?.[area];
+    const fileStart = z ? z.t0 * 1000 : Infinity;
+    if (start.getTime() >= fileStart - A.DAY || !(area === 'GB' || area === 'ES' || /^(DK|NO|SE)|^DE/.test(area))) return fromFile;
+    // the period starts before the file: add older data from a browser-callable API
+    let older = new Map();
+    try {
+      if (area === 'GB') older = await directGB(start, new Date(Math.min(end.getTime(), fileStart)));
+      else if (area === 'ES') older = await directES(start, new Date(Math.min(end.getTime(), fileStart)));
+      else older = await energinet(area === 'DE-LU' ? 'DE' : area, start, new Date(Math.min(end.getTime(), fileStart)));
+    } catch (e) {
+      if (!fromFile.size) throw e;
+      console.warn('older prices', e);
+    }
+    for (const [h, p] of fromFile) older.set(h, p);
+    return older;
+  };
+
+  // Energinet direct (works only when their API allows browser requests). 15-min values averaged to hourly.
+  const energinet = async (area, start, end) => {
     const cut = Date.UTC(2025, 9, 1);
     const sets = [];
     if (start.getTime() < cut) sets.push(['Elspotprices', start, new Date(Math.min(end.getTime() + A.DAY, cut))]);

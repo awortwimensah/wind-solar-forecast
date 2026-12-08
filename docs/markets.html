@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live World Electricity Prices Today: 27 Markets Compared | WindSolar Studio</title>
+<meta name="description" content="Today's and tomorrow's wholesale electricity prices for 27 markets in Europe, the UK, New York and Australia. Compare averages, spreads, negative prices and battery margins in your currency.">
+<link rel="canonical" href="https://windsolarstudio.com/markets.html">
+<meta name="theme-color" content="#071528">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WindSolar Studio">
+<meta property="og:title" content="Live world electricity prices: 27 markets compared">
+<meta property="og:description" content="Wholesale power prices today and tomorrow, spreads, negative-price hours and battery margins, in your currency. Updated 4× a day.">
+<meta property="og:url" content="https://windsolarstudio.com/markets.html">
+<meta property="og:image" content="https://windsolarstudio.com/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css?v=1">
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "Dataset", "name": "World wholesale electricity prices (hourly)",
+  "description": "Hourly wholesale electricity prices for 27 bidding zones in Europe, Great Britain, New York and Australia, converted to EUR/MWh, covering the last 35 days and the next day where published.",
+  "url": "https://windsolarstudio.com/markets.html", "isAccessibleForFree": true,
+  "distribution": { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://windsolarstudio.com/data/prices.json" },
+  "creator": { "@type": "Organization", "name": "WindSolar Studio" } }
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="./" aria-label="WindSolar Studio home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#184f95"/><path d="M16 6v10l8 5M16 16l-8 5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="16" cy="16" r="2.6" fill="#eda100"/></svg>
+      WindSolar Studio
+    </a>
+    <button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="nav">☰</button>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="app.html">Studio</a>
+      <a href="markets.html" aria-current="page">World prices</a>
+      <a href="learn.html">Learn trading</a>
+      <a href="plant.html">Demo plant</a>
+      <a class="btn btn-amber btn-sm" href="app.html">Open the Studio →</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero compact">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow"><span class="dot"></span><span id="updated">Loading…</span></span>
+      <h1 style="font-size:clamp(30px,4vw,46px);margin-bottom:10px">World electricity prices</h1>
+      <p class="lead" style="margin-bottom:0">Hourly wholesale prices from 27 markets, collected four times a day from official, openly licensed sources. Click rows to compare them in the chart.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" style="padding-top:40px">
+  <div class="wrap">
+    <div class="kpi-row">
+      <div class="kpi"><span>Most expensive</span><b id="kHigh">–</b><small id="kHighN"></small></div>
+      <div class="kpi"><span>Cheapest</span><b id="kLow">–</b><small id="kLowN"></small></div>
+      <div class="kpi"><span>Widest spread (batteries)</span><b id="kSpread">–</b><small id="kSpreadN"></small></div>
+      <div class="kpi"><span>Negative-price hours, 7 days</span><b id="kNeg">–</b><small id="kNegN"></small></div>
+    </div>
+
+    <div class="toolbar">
+      <div id="regions" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+      <span class="grow"></span>
+      <input id="q" type="search" placeholder="Search market…" aria-label="Search market">
+      <select id="cur" aria-label="Currency"></select>
+      <select id="unit" aria-label="Unit"><option value="mwh">per MWh</option><option value="kwh">per kWh</option></select>
+    </div>
+
+    <div class="card table-card">
+      <div class="table-scroll">
+        <table class="data" id="tbl"><tbody><tr><td>Loading prices…</td></tr></tbody></table>
+      </div>
+    </div>
+    <p class="status-line" id="foot"></p>
+
+    <div class="card" style="margin-top:28px">
+      <div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:12px">
+        <h2 style="margin:0;font-size:20px">Compare markets</h2>
+        <span class="muted small" id="chartSub">last 7 days and tomorrow, hourly</span>
+      </div>
+      <div class="chart-box"><canvas id="chart" aria-label="Price comparison chart"></canvas></div>
+    </div>
+
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card"><h3 style="margin-top:0">What is the spread?</h3><p>The gap between the day's highest and lowest hourly price. Batteries earn by charging in cheap hours and selling in expensive ones, so a wide spread means more money for storage.</p></div>
+      <div class="card"><h3 style="margin-top:0">Why negative prices?</h3><p>When wind and solar output exceeds demand, some producers pay to keep running (subsidies, inflexible plants). Negative hours are a signal for storage and for curtailment.</p></div>
+      <div class="card"><h3 style="margin-top:0">Use these prices</h3><p>Every market here feeds the <a href="app.html#storage">battery optimiser</a> and <a href="app.html#trading">trading tool</a>. No market in your country? Use the time-of-use tariff option.</p></div>
+    </div>
+
+    <div class="card" style="margin-top:28px">
+      <h2 style="margin:0 0 8px;font-size:20px">Sources and licences</h2>
+      <p class="small muted" style="margin:0 0 12px">Hourly averages of the published values. Non-euro markets are converted at the day's exchange rate. Day-ahead markets publish tomorrow's prices around midday local time; Australia is a real-time market, so it has no "tomorrow".</p>
+      <div class="table-scroll"><table class="data" id="src"></table></div>
+      <p class="small muted" style="margin:12px 0 0">Indicative data for analysis and learning. Not suitable for settlement or trading decisions. Raw file: <a href="data/prices.json">data/prices.json</a>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="logo" href="./" style="margin-bottom:10px">WindSolar Studio</a>
+        <p style="margin:0;max-width:320px">Free, open tools for forecasting, trading and storing renewable energy, anywhere on Earth.</p></div>
+      <div><h4>Tools</h4><a href="app.html#forecast">Power forecast</a><a href="app.html#trading">Day-ahead trading</a><a href="app.html#storage">Battery storage</a><a href="app.html#assess">Site assessment</a></div>
+      <div><h4>Markets</h4><a href="markets.html">World prices</a><a href="learn.html">Learn energy trading</a><a href="plant.html">Demo plant (hourly)</a></div>
+      <div><h4>Share</h4><a data-share="linkedin" href="#">LinkedIn</a><a data-share="x" href="#">X / Twitter</a><a data-share="whatsapp" href="#">WhatsApp</a><a data-share="copy" href="#">Copy link</a></div>
+    </div>
+    <div class="legal">© <span id="year">2026</span> WindSolar Studio · Prices from Energinet, Energy-Charts/SMARD (CC BY 4.0), Red Eléctrica, Elexon, NYISO and AEMO · Exchange rates by <a href="https://www.exchangerate-api.com">ExchangeRate-API</a>.
+      Indicative only. This site does not execute trades and is not financial advice.</div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+<script src="assets/js/public.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('ws_' + k)) ?? d; } catch (e) { return d; } },
+    set: (k, v) => { try { localStorage.setItem('ws_' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
+  const PALETTE = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#6250d6', '#e87ba4'];
+  let file, stats, sortKey = store.get('sort', 'spread'), asc = false, region = 'All', selected = store.get('sel', null), chart;
+
+  const cols = [
+    ['name', 'Market'], ['avg', 'Average'], ['min', 'Low'], ['max', 'High'], ['spread', 'Spread'],
+    ['tomorrow', 'Tomorrow'], ['avg7', '7-day avg'], ['neg7', 'Neg. hours'], ['battery', '2-h battery'], [null, 'Last 7 days'],
+  ];
+
+  function render() {
+    WS.setCurrency(file, $('cur').value, $('unit').value === 'kwh');
+    const q = $('q').value.trim().toLowerCase();
+    let list = Object.values(stats).filter((s) => (region === 'All' || s.z.region === region) &&
+      (!q || (s.z.name + ' ' + s.code + ' ' + s.z.cc).toLowerCase().includes(q)));
+    const val = (s) => (sortKey === 'name' ? s.z.name : s[sortKey]);
+    list.sort((a, b) => { const x = val(a), y = val(b);
+      if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (asc ? 1 : -1); });
+    const maxSpread = Math.max(1, ...list.map((s) => s.spread || 0));
+    const u = WS.unit();
+    $('tbl').innerHTML = '<thead><tr>' + cols.map(([k, l]) => `<th ${k ? `data-sort="${k}"` : ''} class="${k === sortKey ? 'sorted' + (asc ? ' asc' : '') : ''}">${l}</th>`).join('') + '</tr></thead><tbody>' +
+      list.map((s) => {
+        const ch = s.prevAvg != null && s.avg != null ? s.avg - s.prevAvg : null;
+        return `<tr data-code="${s.code}" class="${selected.includes(s.code) ? 'sel' : ''}" style="cursor:pointer">
+        <td><div class="mkt"><span class="pill">${s.z.cc}</span><div><b>${s.z.name}</b><small>${s.code} · ${s.z.market} · ${s.latest || 'no data'}</small></div></div></td>
+        <td>${WS.money(s.avg)}${ch != null ? `<br><small class="${ch > 0 ? 'up' : 'down'}">${ch > 0 ? '▲' : '▼'} ${WS.money(Math.abs(ch))}</small>` : ''}</td>
+        <td class="${s.min < 0 ? 'neg' : ''}">${WS.money(s.min)}</td><td>${WS.money(s.max)}</td>
+        <td><span class="bar-cell">${WS.money(s.spread)}<i style="width:${Math.round(56 * (s.spread || 0) / maxSpread)}px"></i></span></td>
+        <td>${s.tomorrow != null ? WS.money(s.tomorrow) : '<span class="muted">–</span>'}</td>
+        <td>${WS.money(s.avg7)}</td>
+        <td class="${s.neg7 ? 'neg' : 'muted'}">${s.neg7}</td>
+        <td title="per MW per day: 2 h discharged at the 2 highest prices, charged at the 2 lowest, 87 % round-trip">${s.battery != null ? WS.fmt(WS.conv(s.battery) * (WS.cur.perKWh ? 1000 : 1), 0) : '–'}</td>
+        <td style="width:140px;height:36px;color:${selected.includes(s.code) ? PALETTE[selected.indexOf(s.code) % PALETTE.length] : 'var(--blue)'}">${WS.spark(s.spark, { w: 130, h: 32 })}</td></tr>`;
+      }).join('') + '</tbody>';
+    $('foot').textContent = `${list.length} markets · prices in ${u} · "2-h battery" = indicative gross margin in ${WS.CURRENCIES[WS.cur.code] || WS.cur.code} per MW per day · days are in each market's local time.`;
+
+    // KPIs over all markets on their latest day
+    const all = Object.values(stats).filter((s) => s.avg != null);
+    const by = (k, dir) => all.reduce((b, s) => ((s[k] ?? -Infinity) * dir > (b[k] ?? -Infinity) * dir ? s : b), all[0]);
+    const hi = by('avg', 1), lo = by('avg', -1), sp = by('spread', 1);
+    $('kHigh').textContent = `${WS.money(hi.avg)} ${u}`; $('kHighN').textContent = `${hi.z.name}, ${hi.latest}`;
+    $('kLow').textContent = `${WS.money(lo.avg)} ${u}`; $('kLowN').textContent = `${lo.z.name}, ${lo.latest}`;
+    $('kSpread').textContent = `${WS.money(sp.spread)} ${u}`; $('kSpreadN').textContent = `${sp.z.name}, ${sp.latest}`;
+    const negs = all.filter((s) => s.neg7 > 0);
+    $('kNeg').textContent = all.reduce((a, s) => a + s.neg7, 0);
+    $('kNegN').textContent = negs.length ? `in ${negs.length} markets, most in ${negs.sort((a, b) => b.neg7 - a.neg7)[0].z.name}` : 'none this week';
+    drawChart();
+  }
+
+  function drawChart() {
+    if (!window.Chart) return;
+    const css = getComputedStyle(document.documentElement), ink = css.getPropertyValue('--text-2').trim(), grid = css.getPropertyValue('--line').trim();
+    const ds = selected.filter((c) => stats[c]).map((c, i) => ({
+      label: file.zones[c].name, borderColor: PALETTE[i % PALETTE.length], backgroundColor: PALETTE[i % PALETTE.length],
+      data: stats[c].spark.map(([t, v]) => ({ x: t, y: WS.conv(v) })), borderWidth: 1.8, pointRadius: 0, stepped: 'before',
+    }));
+    const fmtT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', hour: '2-digit' });
+    const xs = ds.flatMap((d) => d.data.map((p) => p.x));
+    const cfg = {
+      type: 'line', data: { datasets: ds },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false, interaction: { mode: 'nearest', axis: 'x', intersect: false },
+        plugins: { legend: { labels: { color: ink, usePointStyle: true, boxWidth: 10 } },
+          tooltip: { callbacks: { title: (c) => fmtT.format(c[0].parsed.x), label: (c) => ` ${c.dataset.label}: ${WS.fmt(c.parsed.y)} ${WS.unit()}` } } },
+        scales: { x: { type: 'linear', min: xs.length ? Math.min(...xs) : undefined, max: xs.length ? Math.max(...xs) : undefined, ticks: { color: ink, maxTicksLimit: 8, callback: (v) => new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric' }).format(v) }, grid: { display: false } },
+          y: { ticks: { color: ink }, grid: { color: grid }, title: { display: true, text: WS.unit(), color: ink } } } },
+    };
+    if (chart) chart.destroy();
+    chart = new Chart($('chart'), cfg);
+    $('chartSub').textContent = ds.length ? 'last 7 days and tomorrow, hourly, your local time · click table rows to add or remove (up to 6)' : 'click a row in the table to add a market';
+  }
+
+  function init(f) {
+    file = f;
+    stats = Object.fromEntries(Object.keys(f.zones).map((c) => [c, WS.stats(c, f.zones[c])]));
+    $('updated').textContent = `Updated ${WS.ago(f.generated_utc)} · ${Object.keys(f.zones).length} markets`;
+    const regions = ['All', ...new Set(Object.values(f.zones).map((z) => z.region))];
+    $('regions').innerHTML = regions.map((r) => `<button class="chip ${r === region ? 'active' : ''}" data-r="${r}">${r}</button>`).join('');
+    $('regions').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; region = b.dataset.r;
+      $('regions').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === b)); render(); });
+    const curs = ['EUR', ...Object.keys(f.fx?.rates || {})];
+    $('cur').innerHTML = curs.map((c) => `<option value="${c}">${c} ${WS.CURRENCIES[c] || ''}</option>`).join('');
+    $('cur').value = curs.includes(store.get('cur', 'EUR')) ? store.get('cur', 'EUR') : 'EUR';
+    $('unit').value = store.get('unit', 'mwh');
+    if (!selected) { const g = WS.guessZone(); selected = [g, g === 'DE-LU' ? 'FR' : 'DE-LU', 'GB'].filter((c, i, a) => stats[c] && a.indexOf(c) === i); }
+    ['cur', 'unit'].forEach((id) => $(id).addEventListener('change', () => { store.set(id, $(id).value); render(); }));
+    $('q').addEventListener('input', render);
+    $('tbl').addEventListener('click', (e) => {
+      const th = e.target.closest('th[data-sort]');
+      if (th) { const k = th.dataset.sort; asc = k === sortKey ? !asc : k === 'name'; sortKey = k; store.set('sort', k); return render(); }
+      const tr = e.target.closest('tr[data-code]'); if (!tr) return;
+      const c = tr.dataset.code;
+      selected = selected.includes(c) ? selected.filter((x) => x !== c) : [...selected, c].slice(-6);
+      store.set('sel', selected); render();
+    });
+    $('src').innerHTML = '<thead><tr><th>Source</th><th>Markets</th><th>Licence</th><th>Status</th></tr></thead><tbody>' +
+      Object.entries(f.sources).map(([k, s]) => {
+        const zones = Object.entries(f.zones).filter(([, z]) => z.src === k).map(([c]) => c);
+        const st = f.status?.[k];
+        return `<tr><td><a href="${s.url}" rel="noopener">${s.name}</a></td><td style="white-space:normal;text-align:left">${zones.join(', ')}</td><td>${s.license}</td>
+          <td>${st?.ok ? '<span class="down">● ok</span>' : `<span class="up" title="${(st?.error || '').replace(/"/g, '')}">● last ok ${st?.last_ok_utc || 'never'}</span>`}</td></tr>`;
+      }).join('') + `<tr><td>${f.fx?.source || 'Exchange rates'}</td><td style="text-align:left">currency conversion</td><td>free open access</td><td class="muted">${f.fx?.updated || ''}</td></tr></tbody>`;
+    render();
+    // Chart.js is deferred: draw once it is ready
+    if (!window.Chart) window.addEventListener('load', drawChart);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', drawChart);
+  }
+
+  WS.load().then(init).catch((e) => {
+    $('updated').textContent = 'Prices unavailable';
+    $('tbl').innerHTML = `<tbody><tr><td>Prices could not be loaded (${e.message}). Try again later.</td></tr></tbody>`;
+  });
+})();
+</script>
+<script data-goatcounter="https://windsolarstudio.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

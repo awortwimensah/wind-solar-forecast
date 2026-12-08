@@ -117,7 +117,7 @@ window.App = window.App || {};
         tooltip: { filter: (i) => !i.dataset.label.startsWith('_'), callbacks: Object.assign({
           label: (c) => { const ds = c.dataset, v = c.parsed.y;
             if (ds.bandLow) return ` ${ds.label}: ${A.fmt(ds.bandLow[c.dataIndex], 1)} – ${A.fmt(v, 1)}`;
-            return ` ${ds.label}: ${A.fmt(v, extra.digits ?? 1)}${extra.unit ? ' ' + extra.unit : ''}`; },
+            const u = ds.unit ?? extra.unit; return ` ${ds.label}: ${A.fmt(v, extra.digits ?? 1)}${u ? ' ' + u : ''}`; },
         }, extra.tooltip || {}) },
       },
       scales: {
@@ -126,6 +126,7 @@ window.App = window.App || {};
       },
     };
     if (extra.stacked) { opts.scales.x.stacked = true; opts.scales.y.stacked = true; }
+    if (extra.scales) Object.assign(opts.scales, extra.scales);
     const plugins = [];
     if (extra.nowIndex != null && extra.nowIndex >= 0) plugins.push({ id: 'now', afterDatasetsDraw(c) {
       const x = c.scales.x.getPixelForValue(extra.nowIndex), { top, bottom } = c.chartArea, g = c.ctx;

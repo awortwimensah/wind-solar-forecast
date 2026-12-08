@@ -10,7 +10,8 @@
     vin: A.num('wVin'), vr: A.num('wVr'), vout: A.num('wVout'), curve: $('wCurve').value });
   A.solarCfg = () => A.physics.solarSetup({ kwp: A.num('sKwp'), ackw: A.num('sAc'), tilt: A.num('sTilt'), azi: A.num('sAzi'),
     gamma: A.num('sGamma'), loss: A.num('sLoss') });
-  A.marketCfg = () => ({ area: $('priceArea').value, flat: A.num('flatPrice'), dUp: A.num('dUp'), dDown: A.num('dDown') });
+  A.marketCfg = () => ({ area: $('priceArea').value, flat: A.num('flatPrice'), dUp: A.num('dUp'), dDown: A.num('dDown'),
+    tou: { peak: A.num('touPeak'), off: A.num('touOff'), from: A.clamp(Math.round(A.num('touFrom')), 0, 23), to: A.clamp(Math.round(A.num('touTo')), 0, 24) } });
   A.models = () => [...document.querySelectorAll('#modelBoxes input:checked')].map((i) => i.value);
   A.ensembles = () => $('useEns').checked ? [...document.querySelectorAll('#ensBoxes input:checked')].map((i) => i.value) : [];
   A.period = () => {
@@ -21,7 +22,8 @@
 
   /* ---------- persistence of all inputs ---------- */
   const PERSIST = ['wN', 'wRated', 'wHub', 'wLoss', 'wVin', 'wVr', 'wVout', 'wCurve', 'sKwp', 'sAc', 'sTilt', 'sAzi', 'sGamma', 'sLoss',
-    'flatPrice', 'dUp', 'dDown', 'bE', 'bP', 'bEta', 'bS0', 'bDeg', 'bSrc', 'trAsset', 'evAsset', 'evTest', 'asK'];
+    'flatPrice', 'dUp', 'dDown', 'touPeak', 'touOff', 'touFrom', 'touTo', 'bE', 'bP', 'bEta', 'bS0', 'bDeg', 'bSrc', 'bCapex', 'bOm', 'bLife',
+    'trAsset', 'evAsset', 'evTest', 'asK'];
   S.restore = () => {
     const saved = A.store.get('inputs', {});
     for (const id of PERSIST) if (saved[id] != null && $(id)) $(id).value = saved[id];
@@ -46,13 +48,21 @@
     A.tz = S.tz;
     const area = A.api.suggestArea(S.cc, S.lon, S.lat);
     $('priceArea').value = area;
+    $('priceArea').dispatchEvent(new Event('change', { bubbles: true }));
     A.store.set('site', { lat: S.lat, lon: S.lon, name: S.name, country: S.country, cc: S.cc, tz: S.tz });
     renderMeta();
   };
+  const areaLabel = (v) => (v === 'manual' ? 'flat price' : v === 'tou' ? 'time-of-use tariff' : `${v} · ${A.api.ZONES[v]?.[0] || ''}`);
   function renderMeta() {
     $('siteChip').textContent = `📍 ${S.name}${S.country ? ', ' + S.country : ''} · ${S.lat.toFixed(3)}, ${S.lon.toFixed(3)}`;
     $('siteMeta').innerHTML = `Time zone <b>${S.tz}</b>${S.elevation != null ? ` · model elevation <b>${Math.round(S.elevation)} m</b>` : ''}` +
-      ` · price area <b>${$('priceArea').value === 'manual' ? 'manual' : $('priceArea').value}</b>`;
+      ` · prices: <b>${areaLabel($('priceArea').value)}</b>`;
+    const tou = $('priceArea').value === 'tou', flat = $('priceArea').value === 'manual';
+    $('touBox').hidden = !tou;
+    $('flatBox').hidden = !flat;
+    $('marketHint').innerHTML = tou ? 'No open wholesale market here (e.g. most of Africa and Asia): batteries earn from the gap between peak and off-peak tariffs. Enter your utility\'s rates, converted to €/MWh.'
+      : flat ? 'One price for every hour: good for PPAs, but batteries cannot earn anything.'
+        : `Real hourly prices, refreshed 4× a day. <a href="markets.html">Compare all markets →</a>`;
   }
   S.renderMeta = renderMeta;
 
@@ -142,8 +152,10 @@
       `<label><input type="checkbox" value="${k}" ${i < 3 ? 'checked' : ''}> ${v}</label>`).join('');
     $('ensBoxes').innerHTML = Object.entries(A.api.ENSEMBLES).map(([k, v]) =>
       `<label><input type="checkbox" value="${k}" checked> ${v}</label>`).join('');
-    $('priceArea').innerHTML = '<option value="manual">Manual flat price</option>' +
-      A.api.PRICE_AREAS.map((a) => `<option value="${a}">${a} (Energinet)</option>`).join('');
+    const groups = {};
+    for (const [code, [name, region]] of Object.entries(A.api.ZONES)) (groups[region] = groups[region] || []).push(`<option value="${code}">${name} (${code})</option>`);
+    $('priceArea').innerHTML = '<optgroup label="No wholesale market"><option value="tou">Time-of-use tariff (peak / off-peak)</option><option value="manual">Flat price</option></optgroup>' +
+      Object.entries(groups).map(([g, o]) => `<optgroup label="${g}">${o.join('')}</optgroup>`).join('');
     $('priceArea').addEventListener('change', renderMeta);
   }
 

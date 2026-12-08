@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: forecast
+  group: data-commit             # shared with the prices workflow so pushes never collide
   cancel-in-progress: false
 
 jobs:
@@ -30,5 +30,7 @@ jobs:
           git config user.name  "forecast-bot"
           git config user.email "forecast-bot@users.noreply.github.com"
           git add docs/data/forecast.json
-          git diff --cached --quiet || git commit -m "forecast $(date -u +%Y-%m-%dT%H:%MZ)"
+          git diff --cached --quiet && exit 0
+          git commit -m "forecast $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase --autostash
           git push

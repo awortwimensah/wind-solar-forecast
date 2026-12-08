@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wind & Solar Power Forecast — Dashboard</title>
+<title>Demo Plant: Hourly Wind & Solar Forecast (Accra) | WindSolar Studio</title>
+<meta name="description" content="Live demo: an hourly-updated wind and solar power forecast for a hybrid plant, with ensemble P10–P90 uncertainty and daily energy. Built with free open data.">
+<link rel="canonical" href="https://windsolarstudio.com/plant.html">
+<meta property="og:title" content="Live demo: hourly wind & solar power forecast">
+<meta property="og:image" content="https://windsolarstudio.com/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--muted:#667085;--line:#e4e7ec;--wind:#2563eb;--sun:#d97706;--ml:#0f766e}
@@ -12,7 +18,9 @@
   header{padding:18px 24px;background:#0f172a;color:#fff;display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between}
   header h1{margin:0;font-size:21px}
   header .meta{color:#cbd5e1;font-size:13px}
-  header a{color:#93c5fd;font-size:13px}
+  header a{color:#93c5fd;font-size:14px;text-decoration:none;margin-left:14px}
+  header a:hover{color:#fff}
+  header nav{display:flex;flex-wrap:wrap}
   main{max-width:1200px;margin:0 auto;padding:18px;display:grid;gap:16px}
   .banner{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:10px 14px;font-size:14px}
   .badges{display:flex;flex-wrap:wrap;gap:8px}
@@ -43,7 +51,7 @@
 <body>
 <header>
   <div><h1 id="title">Wind & Solar Power Forecast</h1><div class="meta" id="meta">Loading…</div></div>
-  <a href="index.html">← WindSolar Studio (any site)</a>
+  <nav aria-label="Site"><a href="./">Home</a><a href="app.html">Studio (any site)</a><a href="markets.html">World prices</a><a href="learn.html">Learn</a></nav>
 </header>
 <main>
   <div id="banner" class="banner" hidden></div>
