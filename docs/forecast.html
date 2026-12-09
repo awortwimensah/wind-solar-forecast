@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity Price Forecast: Next 7 Days, 17 European Markets | WindSolar Studio</title>
+<meta name="description" content="Free 7-day forecast of daily day-ahead electricity prices for Germany, France, the Nordics, Spain and 13 more European markets, with an 80% range and a public track record of past forecasts against real prices.">
+<link rel="canonical" href="https://windsolarstudio.com/forecast.html">
+<meta name="theme-color" content="#071528">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WindSolar Studio">
+<meta property="og:title" content="7-day electricity price forecast for 17 European markets">
+<meta property="og:description" content="Daily day-ahead price forecasts driven by wind and temperature, with an 80% range and an open track record. Updated every day.">
+<meta property="og:url" content="https://windsolarstudio.com/forecast.html">
+<meta property="og:image" content="https://windsolarstudio.com/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css?v=3">
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "Dataset", "name": "Day-ahead electricity price forecast, 7 days (daily averages)",
+  "description": "Daily average day-ahead electricity price forecasts for up to 7 days ahead for European bidding zones, with 80% ranges, back-test accuracy and the full record of past forecasts.",
+  "url": "https://windsolarstudio.com/forecast.html", "isAccessibleForFree": true,
+  "distribution": { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://windsolarstudio.com/data/price_forecast.json" },
+  "creator": { "@type": "Organization", "name": "WindSolar Studio" } }
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="./" aria-label="WindSolar Studio home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#184f95"/><path d="M16 6v10l8 5M16 16l-8 5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="16" cy="16" r="2.6" fill="#eda100"/></svg>
+      WindSolar Studio
+    </a>
+    <button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="nav">☰</button>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="app.html">Studio</a>
+      <a href="markets.html">World prices</a>
+      <a href="forecast.html" aria-current="page">Price forecast</a>
+      <a href="learn.html">Learn trading</a>
+      <a href="plant.html">Demo plant</a>
+      <a class="btn btn-amber btn-sm" href="app.html">Open the Studio →</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero compact">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow"><span class="dot"></span><span id="updated">Loading…</span></span>
+      <h1 style="font-size:clamp(30px,4vw,46px);margin-bottom:10px">Electricity price forecast</h1>
+      <p class="lead" style="margin-bottom:0">Daily day-ahead prices for the next 7 days, from a simple model driven by wind and temperature forecasts. Once a day has passed, its forecast is checked against the real price below, so you can see how good it is.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" style="padding-top:40px">
+  <div class="wrap">
+    <div class="toolbar">
+      <label class="small muted" for="mkt">Market</label>
+      <select id="mkt" aria-label="Market"></select>
+      <span class="grow"></span>
+      <select id="cur" aria-label="Currency"></select>
+      <select id="unit" aria-label="Unit"><option value="mwh">per MWh</option><option value="kwh">per kWh</option></select>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><span>Next 7 days, average</span><b id="kAvg">–</b><small id="kAvgN"></small></div>
+      <div class="kpi"><span>Most expensive day</span><b id="kHigh">–</b><small id="kHighN"></small></div>
+      <div class="kpi"><span>Cheapest day</span><b id="kLow">–</b><small id="kLowN"></small></div>
+      <div class="kpi"><span>Typical error, 1 day ahead</span><b id="kErr">–</b><small id="kErrN"></small></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 id="fTitle">Forecast</h2>
+        <span class="muted small" id="fSub">daily average day-ahead price</span>
+      </div>
+      <div class="chart-box"><canvas id="fChart" aria-label="Actual and forecast daily prices"></canvas></div>
+      <div class="table-scroll" style="margin-top:16px">
+        <table class="data" id="fTable"></table>
+      </div>
+      <p class="small muted" style="margin:12px 0 0" id="fNote"></p>
+    </div>
+
+    <div class="card" style="margin-top:28px" id="valid">
+      <div class="card-head">
+        <h2>How good were past forecasts?</h2>
+        <span class="muted small" id="vSub"></span>
+      </div>
+      <div class="toolbar" style="margin-bottom:10px">
+        <span class="small muted">Forecast made</span>
+        <div id="leads" class="chips" role="group" aria-label="Forecast made how many days before"></div>
+      </div>
+      <div class="chart-box"><canvas id="vChart" aria-label="Past forecasts compared with real prices"></canvas></div>
+      <p class="small" id="vSummary" style="margin:14px 0 0"></p>
+      <div class="table-scroll" style="margin-top:16px">
+        <table class="data" id="accTable"></table>
+      </div>
+    </div>
+
+    <div class="card table-card" style="margin-top:28px">
+      <div class="card-head" style="padding:20px 20px 0">
+        <h2>All markets</h2>
+        <span class="muted small">click a row to open it</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data" id="allTable"><tbody><tr><td>Loading…</td></tr></tbody></table>
+      </div>
+    </div>
+    <p class="status-line" id="hiddenNote"></p>
+
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card"><h3 style="margin-top:0">How the forecast works</h3>
+        <p>For each market, one equation: <b>price = a + b × wind + c × temperature + weekend effects</b>. It is refitted every day on the last 28 days, then fed the latest ECMWF weather forecast for the main wind-farm areas and cities.</p>
+        <p class="small muted" id="coef" style="margin-bottom:0"></p></div>
+      <div class="card"><h3 style="margin-top:0">How it is tested</h3>
+        <p>Every day the model is re-run over the past five weeks using only the weather forecasts that existed at the time. That gives the typical error and the 80% range. A market is shown only if the model clearly beats the naive guess "the price stays where it is today".</p></div>
+      <div class="card"><h3 style="margin-top:0">What it cannot see</h3>
+        <p>Gas price jumps, power-plant outages, interconnector limits and holidays it does not know about. It tends to under-forecast extreme spikes. Use it to learn and plan, not as trading advice.</p></div>
+    </div>
+
+    <div class="card" style="margin-top:28px">
+      <h2 style="margin:0 0 8px;font-size:20px">Data and licences</h2>
+      <p class="small muted" style="margin:0">Prices: the sources on <a href="markets.html">World prices</a> (Energinet and Energy-Charts/SMARD under CC BY 4.0, Red Eléctrica, Elexon). Weather: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (ECMWF IFS 0.25°, CC BY 4.0), including its previous-runs archive for testing. Raw file: <a href="data/price_forecast.json">data/price_forecast.json</a>. Experimental forecast for analysis and learning; it does not execute trades and is not financial advice.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="logo" href="./" style="margin-bottom:10px">WindSolar Studio</a>
+        <p style="margin:0;max-width:320px">Free, open tools for forecasting, trading and storing renewable energy, anywhere on Earth.</p></div>
+      <div><h4>Tools</h4><a href="app.html#forecast">Power forecast</a><a href="app.html#trading">Day-ahead trading</a><a href="app.html#storage">Battery storage</a><a href="app.html#assess">Site assessment</a></div>
+      <div><h4>Markets</h4><a href="markets.html">World prices</a><a href="forecast.html">Price forecast</a><a href="learn.html">Learn energy trading</a><a href="plant.html">Demo plant (hourly)</a></div>
+      <div><h4>Share</h4><a data-share="linkedin" href="#">LinkedIn</a><a data-share="x" href="#">X / Twitter</a><a data-share="whatsapp" href="#">WhatsApp</a><a data-share="copy" href="#">Copy link</a></div>
+    </div>
+    <div class="legal">© <span id="year">2026</span> WindSolar Studio · Prices from Energinet, Energy-Charts/SMARD (CC BY 4.0), Red Eléctrica and Elexon · Weather by Open-Meteo (ECMWF) · Exchange rates by <a href="https://www.exchangerate-api.com">ExchangeRate-API</a>.
+      Experimental forecasts. This site does not execute trades and is not financial advice.</div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+<script src="assets/js/public.js?v=1"></script>
+<script src="assets/js/price-forecast.js?v=1"></script>
+<script data-goatcounter="https://windsolarstudio.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

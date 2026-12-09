@@ -1,4 +1,4 @@
-name: World electricity prices
+name: World electricity prices and price forecast
 
 on:
   schedule:
@@ -24,11 +24,14 @@ jobs:
           python-version: "3.12"
       - name: Download prices (standard library only, no pip install)
         run: python backend/prices.py
-      - name: Commit new prices
+      - name: Price forecast for the next 7 days (keeps yesterday's file if the weather download fails)
+        run: python backend/price_forecast.py
+        continue-on-error: true   # a forecast problem must never block the price update
+      - name: Commit new prices and forecast
         run: |
           git config user.name  "forecast-bot"
           git config user.email "forecast-bot@users.noreply.github.com"
-          git add docs/data/prices.json
+          git add docs/data/prices.json docs/data/price_forecast.json
           git diff --cached --quiet && exit 0
           git commit -m "prices $(date -u +%Y-%m-%dT%H:%MZ)"
           git pull --rebase --autostash

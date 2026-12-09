@@ -34,9 +34,11 @@ docs/data/forecast.json  →  docs/index.html (dashboard)
 | `docs/index.html` | Public home page (live price card, tools, FAQ). Old links such as `/#trading` are forwarded to the Studio |
 | `docs/app.html` | **WindSolar Studio**: browser app for any site (GPS/map/search, any dates), with tabs for forecast, trading, storage, evaluation and site assessment |
 | `docs/markets.html` | **World prices**: 27 electricity markets, sortable, in 20 currencies, with spreads, negative hours and battery margins |
+| `docs/forecast.html` | **Price forecast**: daily day-ahead prices 7 days ahead for European markets, with 80 % ranges and the record of past forecasts against real prices |
 | `docs/learn.html` | Plain-English guide to electricity trading (markets, access, routes to market, scam warnings) |
 | `backend/prices.py` | Collects hourly prices from free, openly licensed sources into `docs/data/prices.json` (standard library only) |
-| `.github/workflows/prices.yml` | Runs `prices.py` four times a day |
+| `backend/price_forecast.py` | Weather-driven 7-day price forecast, back-test and forecast history into `docs/data/price_forecast.json` (standard library only) |
+| `.github/workflows/prices.yml` | Runs `prices.py` and then `price_forecast.py` four times a day |
 | `docs/sitemap.xml`, `robots.txt`, `site.webmanifest`, `404.html` | Search-engine, install and error-page files |
 | `docs/plant.html` | Dashboard for your configured plant, fed by the hourly GitHub Action |
 | `docs/assets/` | App styles and JavaScript modules (physics, APIs, one file per tab) |
@@ -80,6 +82,30 @@ tomorrow, keeps 35 days of history, and keeps the old values of any source that 
 Run it yourself with `python backend/prices.py` (add `--full` to rebuild the 35 days). Where there is no open
 wholesale market (most of Africa and Asia), the Studio offers a **time-of-use tariff** (peak/off-peak) instead,
 so the battery optimiser still works.
+
+## Price forecast (backend/price_forecast.py)
+
+For each European market one small regression, refitted on every run on the last 28 days:
+
+    daily average price = a + b * wind index + c * temperature + d * Saturday + e * Sunday/holiday
+
+* **Wind index**: 100 m wind from the ECMWF IFS 0.25° forecast (Open-Meteo) at the main wind-farm areas
+  (North Sea & Baltic for most markets, separate sets for Great Britain and Spain), turned into the output of a
+  generic turbine (cut-in 3 m/s, rated 12 m/s), 0-100 %.
+* **Temperature**: 2 m temperature in the market's main cities. **Holidays**: Christmas, New Year, Easter and
+  other Europe-wide holidays count as Sundays; 24 and 31 December and 27-30 December as Saturdays.
+* **Back-test** (once a day): the model is re-run for each day of the past ~5 weeks with the weather forecasts
+  that existed at the time (Open-Meteo previous-runs API, 1-7 days ahead). This gives the error per lead time,
+  the 80 % range (10th-90th percentile of the errors), a small bias correction (median error) and the
+  comparison with the naive guess "the price stays at today's level".
+* **Gate**: a market is shown only when the model beats the naive guess by at least 10 % (1-3 days ahead).
+* **Live record**: every forecast is stored in the file (`hist`), and the page compares it with the real price
+  once that day has passed. Nothing is ever rewritten after the real price is known.
+
+Run it with `python backend/price_forecast.py` after `prices.py`. The first time, add `--seed` to download
+about ten weeks of older prices for the back-test. Typical back-test error one day ahead in December 2026:
+about EUR 20-45/MWh depending on the market (Germany 34, versus 49 for the naive guess). It cannot see gas
+price jumps, plant outages or extreme scarcity spikes.
 
 ## WindSolar Studio (docs/app.html)
 Runs entirely in the browser. No backend is needed, so it works on GitHub Pages as it is.

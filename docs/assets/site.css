@@ -223,3 +223,12 @@ dl.glossary dt { font-weight: 700; margin-top: 14px; } dl.glossary dd { margin: 
 .site-footer a:hover { color: #fff; }
 .site-footer .legal { border-top: 1px solid rgba(255,255,255,.1); margin-top: 36px; padding-top: 20px; font-size: 13px; color: rgba(255,255,255,.5); }
 .site-footer .legal a { display: inline; color: rgba(255,255,255,.65); }
+
+/* price forecast page */
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 12px; }
+.card-head h2 { margin: 0; font-size: 20px; }
+.kpi b .u { display: inline; text-transform: none; margin: 0; font-size: .58em; font-weight: 600; color: var(--text-2); letter-spacing: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips .chip { padding: 6px 12px; font-size: 13px; }
+table.data caption { font-size: 13px; }
+@media (max-width: 600px) { #fChart, #vChart { min-height: 260px; } .chips .chip { padding: 5px 10px; } }
