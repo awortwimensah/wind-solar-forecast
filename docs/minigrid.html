@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-grid &amp; Off-Grid System Sizer: Solar, Battery, Wind, Generator | WindSolar Studio</title>
+<meta name="description" content="Free mini-grid and off-grid sizing tool for any place on Earth. Find the cheapest mix of solar PV, batteries, small wind and a backup generator for a village, clinic, school, farm or business, using a full year of real hourly weather, in your own currency.">
+<link rel="canonical" href="https://windsolarstudio.com/minigrid.html">
+<meta name="theme-color" content="#071528">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WindSolar Studio">
+<meta property="og:title" content="Free mini-grid & off-grid system sizer, for anywhere on Earth">
+<meta property="og:description" content="Solar, battery, small wind and generator: find the cheapest system for any village, clinic, school or business, with a year of real hourly weather and costs in your currency.">
+<meta property="og:url" content="https://windsolarstudio.com/minigrid.html">
+<meta property="og:image" content="https://windsolarstudio.com/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="assets/site.css?v=4">
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "WebApplication", "name": "Mini-grid & off-grid system sizer",
+  "url": "https://windsolarstudio.com/minigrid.html", "applicationCategory": "BusinessApplication", "operatingSystem": "Any (web browser)",
+  "description": "Sizes solar PV, battery storage, small wind turbines and a backup generator for off-grid and weak-grid sites anywhere in the world, using a year of hourly ERA5 weather, and compares life-cycle cost per kWh in any currency.",
+  "isAccessibleForFree": true, "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "creator": { "@type": "Organization", "name": "WindSolar Studio" } }
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="./" aria-label="WindSolar Studio home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#184f95"/><path d="M16 6v10l8 5M16 16l-8 5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="16" cy="16" r="2.6" fill="#eda100"/></svg>
+      WindSolar Studio
+    </a>
+    <button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="nav">☰</button>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="app.html">Studio</a>
+      <a href="minigrid.html" aria-current="page">Mini-grid sizer</a>
+      <a href="markets.html">World prices</a>
+      <a href="forecast.html">Price forecast</a>
+      <a href="learn.html">Learn trading</a>
+      <a href="plant.html">Demo plant</a>
+      <a class="btn btn-amber btn-sm" href="app.html">Open the Studio →</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero compact">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow"><span class="dot"></span>Free · any place on Earth · no sign-up</span>
+      <h1 style="font-size:clamp(30px,4vw,46px);margin-bottom:10px">Mini-grid &amp; off-grid system sizer</h1>
+      <p class="lead" style="margin-bottom:0">Find the cheapest mix of solar panels, batteries, small wind and a backup generator for a village, clinic, school, farm or business, with or without a grid. It runs a full year of real hourly weather for your exact spot, tests hundreds of designs and shows the costs in your own currency.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" style="padding-top:40px">
+  <div class="wrap">
+
+    <div class="card">
+      <div class="card-head"><h2><span class="step">1</span>Where is the site?</h2><span class="muted small">search, tap the map or drag the pin</span></div>
+      <div class="search-row">
+        <input id="q" type="search" placeholder="Town, village or region, anywhere" autocomplete="off" aria-label="Search for a place">
+        <button class="btn btn-line btn-sm" id="gps" type="button" aria-label="Use my location">📍<span class="hide-sm"> My location</span></button>
+        <div class="suggest" id="suggest" hidden></div>
+      </div>
+      <div class="chips" id="examples" style="margin-top:12px" aria-label="Example sites"></div>
+      <div class="map-box" id="map" aria-label="Map: click to choose the site"></div>
+      <p class="small" style="margin:0">Selected: <b id="siteName">–</b> <span class="muted" id="siteCoords"></span></p>
+    </div>
+
+    <div class="card" style="margin-top:24px">
+      <div class="card-head"><h2><span class="step">2</span>How much electricity is needed?</h2></div>
+      <div class="grid g2" style="gap:20px;align-items:start">
+        <div>
+          <div class="form-grid">
+            <label class="field full"><span>Type of use</span><select id="profile"></select><small id="profileHint"></small></label>
+            <label class="field full"><span>Energy per day (kWh)</span><input id="kwh" type="number" min="0.1" step="any" inputmode="decimal"></label>
+          </div>
+          <div id="customBox" class="form-grid" style="margin-top:14px" hidden>
+            <label class="field full"><span>24 hourly values, midnight to 23:00</span>
+              <textarea id="custom24" rows="3" placeholder="e.g. 2 2 2 2 2 3 5 6 5 4 4 4 4 4 4 4 5 8 10 10 9 7 4 3"></textarea>
+              <small>Any unit: they only set the shape, the daily energy above sets the size.</small></label>
+            <label class="field full"><span>Or upload measured data (CSV)</span><input id="csvFile" type="file" accept=".csv,.txt">
+              <small>One hourly kW value per line, starting 1 January 00:00 local time; a full year (8,760 lines) is best.</small></label>
+          </div>
+        </div>
+        <div>
+          <div class="chart-box sm"><canvas id="shapeChart" aria-label="Typical daily demand profile"></canvas></div>
+          <p class="small muted" id="peakNote" style="margin:8px 0 0"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:24px">
+      <div class="card-head"><h2><span class="step">3</span>What can be used?</h2></div>
+      <div class="form-grid g3f">
+        <label class="check"><input type="checkbox" id="optGen" checked><span><b>Backup generator</b><br><span class="small muted">diesel, petrol or gas</span></span></label>
+        <label class="check"><input type="checkbox" id="optWind" checked><span><b>Small wind turbines</b><br><span class="small muted">tested only where the wind is strong enough</span></span></label>
+        <label class="field"><span>Reliability</span>
+          <select id="target">
+            <option value="0">Every kWh supplied (0% short)</option>
+            <option value="0.1">99.9% of demand supplied</option>
+            <option value="1" selected>99% of demand supplied</option>
+            <option value="2">98% of demand supplied</option>
+            <option value="5">95% of demand supplied</option>
+            <option value="10">90% of demand supplied</option>
+          </select></label>
+        <label class="field"><span>Currency</span><select id="cur"></select><small id="fxNote"></small></label>
+      </div>
+    </div>
+
+    <details class="adv" style="margin-top:24px">
+      <summary>Costs and technical assumptions</summary>
+      <div class="adv-body">
+        <p class="small muted" style="margin-top:0">Starting values are rough 2026 installed prices for small systems, converted from US dollars. Prices vary a lot by country, so put in local quotes when you have them; everything you type is kept in this browser only.</p>
+        <div class="form-grid g3f" id="assumptions"></div>
+        <p style="margin:16px 0 0"><button class="btn btn-line btn-sm" id="resetCosts" type="button">Reset to starting values</button></p>
+      </div>
+    </details>
+
+    <div class="run-row">
+      <button class="btn btn-primary" id="runBtn" type="button">Size my system →</button>
+      <span class="progress" id="progress" role="status" aria-live="polite"></span>
+    </div>
+    <div class="msg err" id="err" hidden role="alert"></div>
+
+    <div id="results" hidden>
+      <div class="msg err" id="noBest" hidden></div>
+      <div id="resultBody">
+        <div class="card rec">
+          <div class="card-head"><h2 id="recTitle">Recommended system</h2><span class="muted small" id="recSub"></span></div>
+          <div class="sys-list" id="recList"></div>
+          <div class="kpi-row">
+            <div class="kpi"><span>Cost of electricity</span><b id="k1">–</b><small id="k1n"></small></div>
+            <div class="kpi"><span>Upfront cost</span><b id="k2">–</b><small id="k2n"></small></div>
+            <div class="kpi"><span>Renewable share</span><b id="k3">–</b><small id="k3n"></small></div>
+            <div class="kpi"><span>Demand not supplied</span><b id="k4">–</b><small id="k4n"></small></div>
+          </div>
+          <p class="small" id="recMore" style="margin:0;line-height:1.7"></p>
+          <div id="recNote"></div>
+        </div>
+
+        <div class="card table-card" style="margin-top:24px">
+          <div class="card-head" style="padding:20px 20px 0"><h2>Options compared</h2><span class="muted small">cheapest design of each kind; click a row to see it below</span></div>
+          <div class="table-scroll"><table class="data" id="optTable"></table></div>
+          <p class="small muted" id="optFoot" style="margin:0;padding:12px 20px 18px"></p>
+        </div>
+
+        <div class="card" style="margin-top:24px">
+          <div class="card-head"><h2>Where the energy comes from</h2><span class="muted small">month by month, for the design selected above</span></div>
+          <div class="chart-box"><canvas id="monthChart" aria-label="Monthly energy supplied by source"></canvas></div>
+        </div>
+
+        <div class="card" style="margin-top:24px">
+          <div class="card-head"><h2>Hour by hour</h2><span class="muted small">how the system meets demand through one week</span></div>
+          <div class="toolbar"><select id="week" aria-label="Week to show"></select><span class="small muted" id="weekRange"></span></div>
+          <div class="chart-box"><canvas id="weekChart" aria-label="Hourly supply and demand for one week"></canvas></div>
+          <div id="socBox" style="margin-top:18px">
+            <h3 style="margin:0 0 8px;font-size:16px">Battery charge</h3>
+            <div class="chart-box xs"><canvas id="socChart" aria-label="Battery state of charge"></canvas></div>
+          </div>
+          <div class="inline-links" style="margin-top:16px">
+            <button class="btn btn-line btn-sm" id="csvBtn" type="button">Download the hourly year (CSV)</button>
+            <button class="btn btn-line btn-sm" id="copyBtn" type="button">Copy summary</button>
+          </div>
+        </div>
+
+        <div class="grid g2" style="margin-top:24px">
+          <div class="card table-card">
+            <div class="card-head" style="padding:20px 20px 0"><h2>Cost over the project life</h2><span class="muted small">present value</span></div>
+            <div class="table-scroll"><table class="data" id="costTable"></table></div>
+          </div>
+          <div class="card table-card">
+            <div class="card-head" style="padding:20px 20px 0"><h2>If fuel prices change</h2><span class="muted small">cost per kWh</span></div>
+            <div class="table-scroll"><table class="data" id="sensTable"></table></div>
+            <p class="small muted" style="margin:0;padding:12px 20px 18px">Green marks the cheapest design at each fuel price. Sizes stay as they are; only the fuel bill changes.</p>
+          </div>
+        </div>
+        <p class="status-line" id="wxInfo"></p>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:36px">
+      <div class="card"><h3 style="margin-top:0">How it works</h3>
+        <p>It downloads a full year of hourly sunshine, temperature and wind for your point (ERA5 reanalysis) and turns it into solar and wind output. Then it runs every hour of the year for hundreds of combinations of panels, batteries, turbines and generator, and keeps the one with the lowest life-cycle cost per kWh that meets your reliability target.</p></div>
+      <div class="card"><h3 style="margin-top:0">What it leaves out</h3>
+        <p>Demand growth, shading, cable runs and distribution losses, financing terms, subsidies and taxes. One year of weather is used, so an unusually dull or windy year shifts the result a little. Treat it as a pre-feasibility estimate, then get quotes and a site survey.</p></div>
+      <div class="card"><h3 style="margin-top:0">Who it is for</h3>
+        <p>Communities, NGOs, clinics, schools, farms, telecom and tourism sites, students and developers, anywhere with no grid, a weak grid or expensive diesel. No account and no data leaves your browser, apart from the weather and map requests.</p></div>
+    </div>
+
+    <div class="card" style="margin-top:24px">
+      <h2 style="margin:0 0 8px;font-size:20px">Data and licences</h2>
+      <p class="small muted" style="margin:0">Weather: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> historical archive (ERA5 from Copernicus/ECMWF, CC BY 4.0). Place search: Open-Meteo geocoding (GeoNames). Map: © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Exchange rates: <a href="https://www.exchangerate-api.com" rel="noopener">ExchangeRate-API</a>. Solar model: Erbs split and isotropic sky, PVWatts-style temperature loss; wind: generic small-turbine curve with height and air-density correction; generator fuel use: 0.246 L/kWh + 0.08 L/h per kW. For planning and learning; not engineering advice.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="logo" href="./" style="margin-bottom:10px">WindSolar Studio</a>
+        <p style="margin:0;max-width:320px">Free, open tools for forecasting, trading and storing renewable energy, anywhere on Earth.</p></div>
+      <div><h4>Tools</h4><a href="app.html#forecast">Power forecast</a><a href="minigrid.html">Mini-grid sizer</a><a href="app.html#trading">Day-ahead trading</a><a href="app.html#storage">Battery storage</a><a href="app.html#assess">Site assessment</a></div>
+      <div><h4>Markets</h4><a href="markets.html">World prices</a><a href="forecast.html">Price forecast</a><a href="learn.html">Learn energy trading</a><a href="plant.html">Demo plant (hourly)</a></div>
+      <div><h4>Share</h4><a data-share="linkedin" href="#">LinkedIn</a><a data-share="x" href="#">X / Twitter</a><a data-share="whatsapp" href="#">WhatsApp</a><a data-share="copy" href="#">Copy link</a></div>
+    </div>
+    <div class="legal">© <span id="year">2026</span> WindSolar Studio · Weather by Open-Meteo (ERA5, Copernicus) · Map © OpenStreetMap contributors · Exchange rates by <a href="https://www.exchangerate-api.com">ExchangeRate-API</a>.
+      Estimates for planning and learning; not engineering or financial advice.</div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
+<script src="assets/js/public.js?v=1"></script>
+<script src="assets/js/minigrid.js?v=1" defer></script>
+<script data-goatcounter="https://windsolarstudio.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

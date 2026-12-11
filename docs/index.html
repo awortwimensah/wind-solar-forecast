@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=3">
+<link rel="stylesheet" href="assets/site.css?v=4">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -39,7 +39,7 @@
       "operatingSystem": "Any (web browser)",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
       "description": "Free wind and solar power forecasting, day-ahead trading, battery storage scheduling and site assessment from open weather models, with live electricity prices from 27 markets.",
-      "featureList": ["Wind and solar power forecasts with P10/P50/P90", "Live electricity prices from 27 markets", "Optimal day-ahead offers", "Battery arbitrage schedules and business case", "Weather warnings", "Site assessment and annual energy production"]
+      "featureList": ["Wind and solar power forecasts with P10/P50/P90", "Live electricity prices from 27 markets", "Optimal day-ahead offers", "Battery arbitrage schedules and business case", "Mini-grid and off-grid system sizing (solar, battery, wind, generator)", "Weather warnings", "Site assessment and annual energy production"]
     },
     {
       "@type": "FAQPage",
@@ -48,6 +48,7 @@
         { "@type": "Question", "name": "Which places can I forecast?", "acceptedAnswer": { "@type": "Answer", "text": "Any point on Earth. Pick it with GPS, the map or the search box. Forecasts reach up to 16 days ahead, and past dates use archived forecasts." } },
         { "@type": "Question", "name": "Where do the electricity prices come from?", "acceptedAnswer": { "@type": "Answer", "text": "From openly licensed sources: Energinet, Energy-Charts/SMARD, Red Eléctrica, Elexon, NYISO and AEMO. They are collected four times a day and converted to euro." } },
         { "@type": "Question", "name": "My country has no wholesale electricity market. Can I still model a battery?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Choose 'Time-of-use tariff' and enter your utility's peak and off-peak rates. The battery optimiser then charges off-peak and discharges at peak." } },
+        { "@type": "Question", "name": "Can I size an off-grid solar or mini-grid system?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The mini-grid sizer finds the cheapest mix of solar panels, batteries, small wind and a backup generator for any place on Earth, using a full year of hourly weather and costs in your own currency." } },
         { "@type": "Question", "name": "Can I trade electricity through this site?", "acceptedAnswer": { "@type": "Answer", "text": "No. WindSolar Studio is an analysis and learning tool. It does not execute trades or give financial advice. The Learn page explains how market access works." } }
       ]
     }
@@ -66,6 +67,7 @@
     <button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="nav">☰</button>
     <nav class="nav" id="nav" aria-label="Main">
       <a href="app.html">Studio</a>
+      <a href="minigrid.html">Mini-grid sizer</a>
       <a href="markets.html">World prices</a>
       <a href="forecast.html">Price forecast</a>
       <a href="learn.html">Learn trading</a>
@@ -188,8 +190,39 @@
   </div>
 </section>
 
-<!-- ===== HOW ===== -->
+<!-- ===== MINI-GRID ===== -->
 <section class="block alt">
+  <div class="wrap split">
+    <div>
+      <span class="kicker">Off-grid &amp; mini-grids</span>
+      <h2 class="title">Power for a village, clinic or farm, with or without a grid</h2>
+      <p class="muted" style="font-size:18px;margin:0">Choose the place and how much electricity is needed. The sizer finds the cheapest mix of solar, batteries, small wind and a backup generator, tested against a full year of real hourly weather.</p>
+      <ul class="checks">
+        <li><span><b>Anywhere on Earth</b>, in about 160 currencies, with your own local prices for panels, batteries and fuel.</span></li>
+        <li><span><b>Ready-made demand profiles</b> for homes, clinics, schools, businesses, telecom towers and water pumps, or your own meter data.</span></li>
+        <li><span><b>Cost per kWh, upfront cost, fuel saved and payback</b>, compared with running a generator alone.</span></li>
+      </ul>
+      <a class="btn btn-primary" href="minigrid.html">Size a system →</a>
+    </div>
+    <div class="card table-card">
+      <div style="padding:20px 20px 6px"><h3 style="margin:0">Same village, five countries</h3><p class="small muted" style="margin:6px 0 0">Cheapest system for 120 kWh a day, 99% of demand supplied</p></div>
+      <div class="table-scroll"><table class="data">
+        <thead><tr><th>Place</th><th style="text-align:left">Cheapest system</th><th>Per kWh</th></tr></thead>
+        <tbody>
+          <tr><td><a href="minigrid.html#lat=3.12&amp;lon=35.6&amp;kwh=120&amp;p=community&amp;n=Lodwar%2C+Kenya">Lodwar, Kenya</a></td><td style="text-align:left">solar + battery</td><td><b>$0.13</b></td></tr>
+          <tr><td><a href="minigrid.html#lat=26.91&amp;lon=70.91&amp;kwh=120&amp;p=community&amp;n=Jaisalmer%2C+India">Jaisalmer, India</a></td><td style="text-align:left">solar + battery</td><td><b>$0.15</b></td></tr>
+          <tr><td><a href="minigrid.html#lat=9.4&amp;lon=-0.85&amp;kwh=120&amp;p=community&amp;n=Tamale%2C+Ghana">Tamale, Ghana</a></td><td style="text-align:left">solar + battery</td><td><b>$0.15</b></td></tr>
+          <tr><td><a href="minigrid.html#lat=-16.43&amp;lon=179.37&amp;kwh=120&amp;p=community&amp;n=Labasa%2C+Fiji">Labasa, Fiji</a></td><td style="text-align:left">solar + battery + generator</td><td><b>$0.19</b></td></tr>
+          <tr><td><a href="minigrid.html#lat=-54.8&amp;lon=-68.3&amp;kwh=120&amp;p=community&amp;n=Ushuaia%2C+Argentina">Ushuaia, Argentina</a></td><td style="text-align:left">solar + battery + generator</td><td><b>$0.33</b></td></tr>
+          <tr><td class="muted">Generator only, anywhere</td><td style="text-align:left" class="muted">12.5 kW diesel</td><td><b>$0.60</b></td></tr>
+        </tbody></table></div>
+      <p class="small muted" style="margin:0;padding:12px 20px 18px">2025 weather, default 2026 costs in US dollars, diesel at $1.10 a litre. Click a place to open it in the sizer.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== HOW ===== -->
+<section class="block">
   <div class="wrap">
     <div class="sec-head center">
       <span class="kicker">How it works</span>
@@ -204,7 +237,7 @@
 </section>
 
 <!-- ===== WHO ===== -->
-<section class="block">
+<section class="block alt">
   <div class="wrap">
     <div class="sec-head">
       <span class="kicker">Built for</span>
@@ -214,13 +247,13 @@
       <div class="card"><h3 style="margin-top:0">Project developers</h3><p>Screen sites in minutes: annual energy, P50/P90 and the value of adding storage.</p></div>
       <div class="card"><h3 style="margin-top:0">Traders &amp; operators</h3><p>Probabilistic forecasts and offers that account for imbalance costs.</p></div>
       <div class="card"><h3 style="margin-top:0">Students &amp; teachers</h3><p>Regression, quantile forecasting, MDPs and clustering applied to real data, with the maths shown.</p></div>
-      <div class="card"><h3 style="margin-top:0">Emerging markets</h3><p>Works where no wholesale market exists: model tariffs, mini-grids and hybrid plants anywhere.</p></div>
+      <a class="card" href="minigrid.html"><h3 style="margin-top:0">Off-grid &amp; emerging markets</h3><p>Works with or without a wholesale market: size mini-grids and hybrid systems anywhere, or model a tariff.</p><span class="more">Mini-grid sizer →</span></a>
     </div>
   </div>
 </section>
 
 <!-- ===== FAQ ===== -->
-<section class="block alt">
+<section class="block">
   <div class="wrap split" style="align-items:start">
     <div>
       <span class="kicker">FAQ</span>
@@ -232,13 +265,14 @@
       <details><summary>Which places can I forecast?</summary><p>Any point on Earth. Pick it with GPS, the map or the search box. Forecasts reach up to 16 days ahead, and past dates use archived forecasts.</p></details>
       <details><summary>Where do the electricity prices come from?</summary><p>From openly licensed sources: Energinet, Energy-Charts/SMARD, Red Eléctrica, Elexon, NYISO and AEMO. They are collected four times a day and converted to euro.</p></details>
       <details><summary>My country has no wholesale market. Can I still model a battery?</summary><p>Yes. Choose "Time-of-use tariff" and enter your utility's peak and off-peak rates. The optimiser then charges off-peak and discharges at peak.</p></details>
+      <details><summary>Can I size an off-grid solar or mini-grid system?</summary><p>Yes. The <a href="minigrid.html">mini-grid sizer</a> finds the cheapest mix of solar panels, batteries, small wind and a backup generator for any place on Earth, using a full year of hourly weather and costs in your own currency.</p></details>
       <details><summary>Can I trade electricity through this site?</summary><p>No. WindSolar Studio is an analysis and learning tool. It does not execute trades or give financial advice. The <a href="learn.html">Learn</a> page explains how market access works.</p></details>
     </div>
   </div>
 </section>
 
 <!-- ===== CTA ===== -->
-<section class="block">
+<section class="block alt">
   <div class="wrap">
     <div class="cta-band">
       <h2>Your first forecast takes 30 seconds</h2>
@@ -260,7 +294,7 @@
     <div class="cols">
       <div><a class="logo" href="./" style="margin-bottom:10px">WindSolar Studio</a>
         <p style="margin:0;max-width:320px">Free, open tools for forecasting, trading and storing renewable energy, anywhere on Earth.</p></div>
-      <div><h4>Tools</h4><a href="app.html#forecast">Power forecast</a><a href="app.html#trading">Day-ahead trading</a><a href="app.html#storage">Battery storage</a><a href="app.html#assess">Site assessment</a></div>
+      <div><h4>Tools</h4><a href="app.html#forecast">Power forecast</a><a href="minigrid.html">Mini-grid sizer</a><a href="app.html#trading">Day-ahead trading</a><a href="app.html#storage">Battery storage</a><a href="app.html#assess">Site assessment</a></div>
       <div><h4>Markets</h4><a href="markets.html">World prices</a><a href="forecast.html">Price forecast</a><a href="learn.html">Learn energy trading</a><a href="plant.html">Demo plant (hourly)</a></div>
       <div><h4>Data</h4><a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a><a href="https://www.energidataservice.dk/" rel="noopener">Energinet</a><a href="https://www.energy-charts.info/" rel="noopener">Energy-Charts</a><a href="https://www.smard.de/" rel="noopener">SMARD</a></div>
     </div>

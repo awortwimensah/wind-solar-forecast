@@ -35,6 +35,7 @@ docs/data/forecast.json  →  docs/index.html (dashboard)
 | `docs/app.html` | **WindSolar Studio**: browser app for any site (GPS/map/search, any dates), with tabs for forecast, trading, storage, evaluation and site assessment |
 | `docs/markets.html` | **World prices**: 27 electricity markets, sortable, in 20 currencies, with spreads, negative hours and battery margins |
 | `docs/forecast.html` | **Price forecast**: daily day-ahead prices 7 days ahead for European markets, with 80 % ranges and the record of past forecasts against real prices |
+| `docs/minigrid.html` | **Mini-grid sizer**: cheapest mix of solar, battery, small wind and generator for any place, from a year of hourly ERA5 weather, in any currency (`assets/js/minigrid.js`, runs entirely in the browser) |
 | `docs/learn.html` | Plain-English guide to electricity trading (markets, access, routes to market, scam warnings) |
 | `backend/prices.py` | Collects hourly prices from free, openly licensed sources into `docs/data/prices.json` (standard library only) |
 | `backend/price_forecast.py` | Weather-driven 7-day price forecast, back-test and forecast history into `docs/data/price_forecast.json` (standard library only) |
@@ -106,6 +107,19 @@ Run it with `python backend/price_forecast.py` after `prices.py`. The first time
 about ten weeks of older prices for the back-test. Typical back-test error one day ahead in December 2026:
 about EUR 20-45/MWh depending on the market (Germany 34, versus 49 for the naive guess). It cannot see gas
 price jumps, plant outages or extreme scarcity spikes.
+
+## Mini-grid sizer (docs/minigrid.html)
+
+A free pre-feasibility tool for off-grid and weak-grid sites anywhere on Earth. Everything runs in the visitor's browser; nothing is stored on a server.
+
+1. **Weather**: one full year of hourly ERA5 data (sunshine, temperature, 10 m and 100 m wind) for the chosen point from the Open-Meteo historical archive.
+2. **Output per unit**: solar per kWp (Erbs split, isotropic sky, panels facing the equator, tilted at the latitude (kept between 10° and 60°), temperature loss of 0.35 %/°C, user losses, 96 % inverter) and small wind per kW (generic curve: cut-in 3 m/s, rated 11 m/s, cut-out 25 m/s, shear from the 10 m / 100 m pair, air density from the site elevation).
+3. **Demand**: hourly profiles for a mixed community, homes, clinic, school, business, telecom tower or water pumping, scaled to the daily kWh, with day-to-day and hour-to-hour variation and weekday effects; or 24 custom values, or an uploaded hourly CSV.
+4. **Hourly energy balance** for every design: renewables serve the load first, surplus charges the battery (usable depth, round-trip efficiency, C-rate 0.5, inverter limit), then the battery discharges, then the generator runs (minimum load, fuel 0.246 L/kWh + 0.08145 L/h per kW rated), and anything left is unserved.
+5. **Life-cycle cost**: upfront cost, replacements (battery by calendar or cycle life, generator by running hours, inverter every 10 years), upkeep, fuel and the value left at the end, discounted over the project life. Cost per kWh = annualised cost / energy served.
+6. **Search**: several hundred to a few thousand combinations of solar (0 to 3.5 times the daily load), battery (0 to 48 hours of average load), small wind (only where the hub-height wind is strong enough) and a generator at 1.25 times the peak load. The cheapest design of each kind that meets the reliability target is refined on a finer grid, and the cheapest of those is recommended.
+
+Default costs are indicative 2026 US-dollar prices for small systems, converted with ExchangeRate-API rates; visitors can enter local prices. A shareable link (`#lat=..&lon=..&kwh=..&p=..&n=..`) re-runs the same site.
 
 ## WindSolar Studio (docs/app.html)
 Runs entirely in the browser. No backend is needed, so it works on GitHub Pages as it is.
