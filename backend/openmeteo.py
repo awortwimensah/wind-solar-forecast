@@ -29,24 +29,61 @@ _SESSION = requests.Session()
 _SESSION.headers["User-Agent"] = "renewable-forecast/1.0 (open-source)"
 
 
-def _get(kind: str, params: dict, retries: int = 3) -> dict:
+# Open-Meteo sometimes refuses or fails requests from GitHub's shared runners for a minute
+# or two (rate limits on a shared address, brief outages). Wait and retry patiently, and
+# honour the server's Retry-After hint. One budget is shared by all requests of a run, so
+# a long outage ends the run after about 6 minutes instead of hitting the job time limit.
+WAITS = (10, 30, 60, 120)          # seconds before the 2nd, 3rd, 4th and 5th try
+RETRY_BUDGET = 360                 # seconds a run may spend on failed tries and waiting
+_spent = 0.0
+_last_error = "none"
+
+
+def _retry_after(r: requests.Response) -> float:
+    try:
+        return float(r.headers.get("Retry-After", 0))
+    except ValueError:             # an HTTP date instead of seconds: use our own wait
+        return 0.0
+
+
+def _get(kind: str, params: dict, waits: tuple = WAITS) -> dict:
+    global _spent, _last_error
     p = {"wind_speed_unit": "ms", "timezone": "GMT", **params}
     for k, v in list(p.items()):
         if isinstance(v, (list, tuple)):
             p[k] = ",".join(map(str, v))
-    for attempt in range(retries):
+    if _spent >= RETRY_BUDGET:
+        raise RuntimeError(f"{kind} request skipped: Open-Meteo has been failing for "
+                           f"{_spent / 60:.0f} min in this run (last error: {_last_error})")
+    last = "none"
+    for attempt in range(len(waits) + 1):
+        t0, hint = time.monotonic(), 0.0
         try:
             r = _SESSION.get(URLS[kind], params=p, timeout=60)
-            j = r.json()
-            if r.status_code != 200 or j.get("error"):
-                raise RuntimeError(j.get("reason", f"HTTP {r.status_code}"))
-            return j
-        except Exception as e:
-            if attempt == retries - 1:
-                raise
-            log.warning("%s request failed (%s), retrying…", kind, e)
-            time.sleep(3 * (attempt + 1))
-    raise RuntimeError("unreachable")
+        except requests.RequestException as e:          # no answer, timeout, connection reset
+            last = f"{type(e).__name__}: {e}"
+        else:
+            try:
+                j = r.json()
+            except ValueError:
+                j = {}
+            if r.status_code == 200 and isinstance(j, dict) and not j.get("error"):
+                return j
+            reason = (j.get("reason") if isinstance(j, dict) else None) or r.text[:200].strip() or "no details"
+            last = f"HTTP {r.status_code}: {reason}"
+            if 400 <= r.status_code < 500 and r.status_code not in (408, 429):
+                raise RuntimeError(f"{kind} request rejected ({last})")   # a bad request: retrying will not help
+            hint = _retry_after(r)
+        _last_error = last
+        _spent += time.monotonic() - t0
+        if attempt == len(waits) or _spent >= RETRY_BUDGET:
+            break
+        wait = min(max(waits[attempt], hint), 300, RETRY_BUDGET - _spent)
+        log.warning("%s request failed (%s); try %d of %d in %.0f s",
+                    kind, last, attempt + 2, len(waits) + 1, wait)
+        time.sleep(wait)
+        _spent += wait
+    raise RuntimeError(f"{kind} request failed after {attempt + 1} tries ({last})")
 
 
 def _frame(hourly: dict) -> pd.DataFrame:
