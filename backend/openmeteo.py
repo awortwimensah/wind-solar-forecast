@@ -29,14 +29,23 @@ _SESSION = requests.Session()
 _SESSION.headers["User-Agent"] = "renewable-forecast/1.0 (open-source)"
 
 
-# Open-Meteo sometimes refuses or fails requests from GitHub's shared runners for a minute
-# or two (rate limits on a shared address, brief outages). Wait and retry patiently, and
-# honour the server's Retry-After hint. One budget is shared by all requests of a run, so
-# a long outage ends the run after about 6 minutes instead of hitting the job time limit.
+# Open-Meteo sometimes refuses or fails requests from GitHub's shared runners (rate limits
+# on a shared address, outages, or just one weather model being down). Wait and retry
+# patiently, and honour the server's Retry-After hint.
 WAITS = (10, 30, 60, 120)          # seconds before the 2nd, 3rd, 4th and 5th try
-RETRY_BUDGET = 360                 # seconds a run may spend on failed tries and waiting
+RETRY_BUDGET = 360                 # _get: seconds a run may spend on failed tries and waiting
+ROUND_BUDGET = 240                 # fetch_models: seconds until no new round or retry starts
 _spent = 0.0
 _last_error = "none"
+
+
+class Rejected(RuntimeError):
+    """The request itself is wrong (HTTP 4xx): asking again will not help."""
+
+
+class Unavailable(RuntimeError):
+    """The service did not deliver; `hint` is its Retry-After in seconds (0 if none)."""
+    hint = 0.0
 
 
 def _retry_after(r: requests.Response) -> float:
@@ -52,14 +61,13 @@ def _get(kind: str, params: dict, waits: tuple = WAITS) -> dict:
     for k, v in list(p.items()):
         if isinstance(v, (list, tuple)):
             p[k] = ",".join(map(str, v))
-    if _spent >= RETRY_BUDGET:
+    if waits and _spent >= RETRY_BUDGET:
         raise RuntimeError(f"{kind} request skipped: Open-Meteo has been failing for "
                            f"{_spent / 60:.0f} min in this run (last error: {_last_error})")
-    last = "none"
     for attempt in range(len(waits) + 1):
         t0, hint = time.monotonic(), 0.0
         try:
-            r = _SESSION.get(URLS[kind], params=p, timeout=60)
+            r = _SESSION.get(URLS[kind], params=p, timeout=60 if waits else 30)
         except requests.RequestException as e:          # no answer, timeout, connection reset
             last = f"{type(e).__name__}: {e}"
         else:
@@ -72,7 +80,7 @@ def _get(kind: str, params: dict, waits: tuple = WAITS) -> dict:
             reason = (j.get("reason") if isinstance(j, dict) else None) or r.text[:200].strip() or "no details"
             last = f"HTTP {r.status_code}: {reason}"
             if 400 <= r.status_code < 500 and r.status_code not in (408, 429):
-                raise RuntimeError(f"{kind} request rejected ({last})")   # a bad request: retrying will not help
+                raise Rejected(f"{kind} request rejected ({last})")
             hint = _retry_after(r)
         _last_error = last
         _spent += time.monotonic() - t0
@@ -83,7 +91,41 @@ def _get(kind: str, params: dict, waits: tuple = WAITS) -> dict:
                     kind, last, attempt + 2, len(waits) + 1, wait)
         time.sleep(wait)
         _spent += wait
-    raise RuntimeError(f"{kind} request failed after {attempt + 1} tries ({last})")
+    err = Unavailable(f"{kind} request failed{f' after {attempt + 1} tries' if attempt else ''} ({last})")
+    err.hint = hint
+    raise err
+
+
+def fetch_models(models: list[str], fetch) -> tuple[dict, dict]:
+    """Download several models in rounds: ask every model once, then wait and ask only the
+    ones that failed. A model that is down can therefore never use up the time of the others.
+    Returns ({model: data}, {model: error}), both in the order of `models`."""
+    got, errors, todo, hint, t0 = {}, {}, list(models), 0.0, time.monotonic()
+    for n, wait in enumerate((0, *WAITS)):
+        if n:
+            wait = max(wait, hint)
+            if time.monotonic() - t0 + wait > ROUND_BUDGET:
+                break
+            log.warning("waiting %.0f s, then asking again for: %s", wait, ", ".join(todo))
+            time.sleep(wait)
+        hint = 0.0
+        for m in list(todo):
+            if n and time.monotonic() - t0 > ROUND_BUDGET:
+                break
+            try:
+                got[m] = fetch(m)
+                errors.pop(m, None)
+                todo.remove(m)
+            except Rejected as e:
+                errors[m] = str(e)
+                todo.remove(m)
+            except Exception as e:       # noqa: BLE001 - one model must not stop the others
+                errors[m] = f"{e}, asked {n + 1}x"
+                hint = max(hint, getattr(e, "hint", 0.0))
+                log.warning("%s: %s", m, e)
+        if not todo:
+            break
+    return {m: got[m] for m in models if m in got}, {m: errors[m] for m in models if m in errors}
 
 
 def _frame(hourly: dict) -> pd.DataFrame:
@@ -93,7 +135,7 @@ def _frame(hourly: dict) -> pd.DataFrame:
 
 def deterministic(model: str, lat: float, lon: float, days: int) -> pd.DataFrame:
     j = _get("forecast", {"latitude": lat, "longitude": lon, "hourly": DET_VARS,
-                          "models": model, "forecast_days": days})
+                          "models": model, "forecast_days": days}, waits=())   # fetch_models retries
     return _frame(j["hourly"])
 
 
@@ -117,7 +159,7 @@ _MEMBER = re.compile(r"^_member(\d+)$")
 def ensemble(model: str, lat: float, lon: float, days: int) -> dict[str, pd.DataFrame]:
     """Returns {member_id: DataFrame(variables)}. Control run = member '00'."""
     j = _get("ensemble", {"latitude": lat, "longitude": lon, "hourly": ENS_VARS,
-                          "models": model, "forecast_days": days})
+                          "models": model, "forecast_days": days}, waits=())       # fetch_models retries
     h = j["hourly"]
     idx = pd.DatetimeIndex(pd.to_datetime(h["time"])).tz_localize("UTC")
     members: dict[str, dict] = {}

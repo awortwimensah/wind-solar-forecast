@@ -23,6 +23,7 @@ import postprocess as pp        # noqa: E402
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger("forecast")
 OUT = "docs/data/forecast.json"
+MAX_AGE_H = 24        # a missed update is only an error once the published forecast is older than this
 
 
 def load_config(path: str = "backend/config.json") -> dict:
@@ -50,6 +51,27 @@ def clean(a, nd=3):
     return [None if (v is None or not np.isfinite(v)) else round(float(v), nd) for v in np.asarray(a, float)]
 
 
+def no_data(errors: dict, out_path: str):
+    """No weather model answered. The published forecast covers several days, so keep it and
+    end quietly while it is fresh; fail (GitHub then sends an email) once it is getting old.
+    The ::warning:: / ::error:: lines show the reason on the run's summary page."""
+    why = "; ".join(f"{m}: {e}" for m, e in errors.items()).replace("\n", " ")[:900]
+    try:
+        with open(out_path, encoding="utf-8") as f:
+            made = datetime.fromisoformat(json.load(f)["generated_utc"].replace("Z", "+00:00"))
+        age = (datetime.now(timezone.utc) - made).total_seconds() / 3600
+    except (OSError, ValueError, KeyError, TypeError):
+        age = float("inf")
+    if errors and all("request rejected" in e for e in errors.values()):
+        print(f"::error title=The weather request is invalid::This needs a code change. {why}", flush=True)
+        raise SystemExit(1)
+    if age <= MAX_AGE_H:
+        print(f"::warning title=No new forecast this time::Kept the forecast made {age:.1f} h ago. {why}", flush=True)
+        raise SystemExit(0)
+    print(f"::error title=Forecast is out of date::No new forecast for {age:.0f} h. {why}", flush=True)
+    raise SystemExit(1)
+
+
 def main(cfg: dict | None = None, out_path: str = OUT) -> dict:
     cfg = cfg or load_config()
     s, days = cfg["site"], cfg["forecast_days"]
@@ -60,16 +82,15 @@ def main(cfg: dict | None = None, out_path: str = OUT) -> dict:
     warnings: list[str] = []
 
     # ---- 1. deterministic models ------------------------------------------ #
-    raw, det = {}, {}
-    for m in cfg["deterministic_models"]:
-        try:
-            raw[m] = run_physics(om.deterministic(m, lat, lon, days), cfg, pc)
-            log.info("deterministic %s ok", m)
-        except Exception as e:
-            warnings.append(f"Model {m} unavailable: {e}")
-            log.warning(warnings[-1])
+    det = {}
+    raw, errors = om.fetch_models(cfg["deterministic_models"],
+                                  lambda m: run_physics(om.deterministic(m, lat, lon, days), cfg, pc))
+    log.info("deterministic models ok: %s", ", ".join(raw) or "none")
+    for m, e in errors.items():
+        warnings.append(f"Model {m} unavailable: {e}")
+        log.warning(warnings[-1])
     if not raw:
-        raise SystemExit("No deterministic model could be downloaded")
+        no_data(errors, out_path)
     index = next(iter(raw.values()))["wx"].index
     for m, r in raw.items():
         ws, w, so = corrected_power(r, m, bias, cfg, pc)
@@ -82,13 +103,11 @@ def main(cfg: dict | None = None, out_path: str = OUT) -> dict:
 
     # ---- 2. ensembles -> P10/P50/P90 -------------------------------------- #
     mem_w, mem_s, ens_used = [], [], []
-    for m in cfg.get("ensemble_models", []):
-        try:
-            members = om.ensemble(m, lat, lon, days)
-        except Exception as e:
-            warnings.append(f"Ensemble {m} unavailable: {e}")
-            log.warning(warnings[-1])
-            continue
+    ens, errors = om.fetch_models(cfg.get("ensemble_models", []), lambda m: om.ensemble(m, lat, lon, days))
+    for m, e in errors.items():
+        warnings.append(f"Ensemble {m} unavailable: {e}")
+        log.warning(warnings[-1])
+    for m, members in ens.items():
         for mid, wx in members.items():
             wx = wx.reindex(index)
             r = run_physics(wx, cfg, pc)

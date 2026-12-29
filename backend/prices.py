@@ -160,16 +160,23 @@ def fetch_energinet(acc: Acc, start: date, end: date):
 
 
 def fetch_energy_charts(acc: Acc, start: date, end: date, zones: list[str]):
-    got, skipped = 0, []
+    """One request per zone. Two zones in a row failing means the service is down: stop
+    there instead of retrying every zone until the job's time limit (as on 2026-12-26).
+    Zones that were not fetched keep their old prices and are filled in by a later run."""
+    got, skipped, failed, in_a_row = 0, [], {}, 0
     for z in zones:
+        if in_a_row == 2:
+            break
         url = f"https://api.energy-charts.info/price?bzn={urllib.parse.quote(z)}&start={start.isoformat()}&end={end.isoformat()}"
         try:
-            d = json.loads(get(url, pause=6.0))
+            d = json.loads(get(url, pause=6.0, tries=3))
         except Exception as e:  # noqa: BLE001 - one zone failing must not stop the rest
             log(f"  ec {z}: {e}")
-            skipped.append(z)
+            failed[z] = str(e)
+            in_a_row += 1
             time.sleep(6)
             continue
+        in_a_row = 0
         lic = d.get("license_info", "")
         if not lic.startswith("CC BY"):
             log(f"  ec {z}: skipped, licence does not allow redistribution ({lic[:60]})")
@@ -179,7 +186,9 @@ def fetch_energy_charts(acc: Acc, start: date, end: date, zones: list[str]):
                 acc.add(z, ts, p)
             got += 1
         time.sleep(4)   # the API rate-limits bursts
-    return got, skipped
+    if failed and not got:
+        raise RuntimeError(f"no zone could be downloaded: {next(iter(failed.values()))}")
+    return got, skipped + list(failed)
 
 
 def fetch_ree(acc: Acc, start: date, end: date):
