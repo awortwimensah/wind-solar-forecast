@@ -33,6 +33,7 @@ import urllib.request
 import zipfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "data" / "prices.json"
@@ -73,13 +74,16 @@ ZONES = {
 }
 SOURCES = {
     "energinet": {"name": "Energi Data Service (Energinet)", "url": "https://www.energidataservice.dk/", "license": "CC BY 4.0"},
-    "ec": {"name": "Energy-Charts (Fraunhofer ISE) / SMARD.de", "url": "https://www.energy-charts.info/", "license": "CC BY 4.0"},
+    "ec": {"name": "Energy-Charts (Fraunhofer ISE) / Bundesnetzagentur | SMARD.de", "url": "https://www.energy-charts.info/", "license": "CC BY 4.0"},
     "ree": {"name": "Red Eléctrica (REE) REData", "url": "https://www.ree.es/en/datos/apidatos", "license": "Free reuse with attribution"},
     "elexon": {"name": "Elexon BMRS (market index)", "url": "https://bmrs.elexon.co.uk/", "license": "BMRS data licence (free)"},
     "nyiso": {"name": "NYISO", "url": "https://www.nyiso.com/energy-market-operational-data", "license": "Public market data"},
     "aemo": {"name": "AEMO NEMWEB", "url": "https://nemweb.com.au/", "license": "AEMO copyright permissions (with attribution)"},
 }
 FX_CODES = ["USD", "GBP", "AUD", "GHS", "NGN", "ZAR", "KES", "EGP", "MAD", "INR", "CNY", "JPY", "BRL", "CAD", "CHF", "SEK", "NOK", "DKK", "PLN"]
+# SMARD.de series numbers (day-ahead price) of the Energy-Charts zones, used as their backup
+SMARD = {"AT": 4170, "BE": 4996, "CH": 259, "CZ": 261, "FR": 254, "HU": 262, "IT-North": 255, "NL": 256, "PL": 257, "SI": 260}
+CET = ZoneInfo("Europe/Berlin")
 NATIVE = {"elexon": "GBP", "nyiso": "USD", "aemo": "AUD"}
 
 
@@ -88,12 +92,12 @@ def log(*a):
     print(*a, flush=True)
 
 
-def get(url: str, *, binary=False, tries=4, pause=3.0):
+def get(url: str, *, binary=False, tries=4, pause=3.0, timeout=60):
     """GET with retries; backs off on HTTP 429/5xx and on empty bodies."""
     last = None
     for k in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
                 body = r.read()
             if not body:
                 raise ValueError("empty response")
@@ -104,7 +108,8 @@ def get(url: str, *, binary=False, tries=4, pause=3.0):
                 raise
         except (urllib.error.URLError, TimeoutError, ValueError) as e:
             last = e
-        time.sleep(pause * (k + 1) * (4 if isinstance(last, urllib.error.HTTPError) and last.code == 429 else 1))
+        if k < tries - 1:
+            time.sleep(pause * (k + 1) * (4 if isinstance(last, urllib.error.HTTPError) and last.code == 429 else 1))
     raise RuntimeError(f"{url[:90]}... failed: {last}")
 
 
@@ -160,23 +165,21 @@ def fetch_energinet(acc: Acc, start: date, end: date):
 
 
 def fetch_energy_charts(acc: Acc, start: date, end: date, zones: list[str]):
-    """One request per zone. Two zones in a row failing means the service is down: stop
-    there instead of retrying every zone until the job's time limit (as on 2026-12-26).
-    Zones that were not fetched keep their old prices and are filled in by a later run."""
-    got, skipped, failed, in_a_row = 0, [], {}, 0
+    """One request per zone. After two failed zones stop asking, instead of retrying every
+    zone until the job's time limit (as on 2026-12-26).
+    fill_from_smard then supplies the zones that were not fetched."""
+    got, skipped, failed = 0, [], {}
     for z in zones:
-        if in_a_row == 2:
+        if len(failed) == 2:
             break
         url = f"https://api.energy-charts.info/price?bzn={urllib.parse.quote(z)}&start={start.isoformat()}&end={end.isoformat()}"
         try:
-            d = json.loads(get(url, pause=6.0, tries=3))
+            d = json.loads(get(url, pause=6.0, tries=3, timeout=40))
         except Exception as e:  # noqa: BLE001 - one zone failing must not stop the rest
             log(f"  ec {z}: {e}")
             failed[z] = str(e)
-            in_a_row += 1
             time.sleep(6)
             continue
-        in_a_row = 0
         lic = d.get("license_info", "")
         if not lic.startswith("CC BY"):
             log(f"  ec {z}: skipped, licence does not allow redistribution ({lic[:60]})")
@@ -189,6 +192,48 @@ def fetch_energy_charts(acc: Acc, start: date, end: date, zones: list[str]):
     if failed and not got:
         raise RuntimeError(f"no zone could be downloaded: {next(iter(failed.values()))}")
     return got, skipped + list(failed)
+
+
+def day_ahead_end(now: datetime) -> tuple[int, int]:
+    """End (UTC seconds) of today and of the last day whose day-ahead prices should be out.
+    Prices for tomorrow are published around 13:00 Central European time."""
+    d = now.astimezone(CET).date()
+    end = lambda n: int(datetime.combine(d + timedelta(days=n), datetime.min.time(), CET).timestamp())
+    return end(1), end(2 if now.astimezone(CET).hour >= 15 else 1)
+
+
+def fill_from_smard(acc: Acc, zones: list[str], have: dict[str, set[int]], start: int, end: int) -> tuple[dict, dict]:
+    """Backup for Energy-Charts: SMARD.de (Bundesnetzagentur) has the same prices, one file
+    per week. Only hours that are missing are filled, so a stored price is never changed.
+    Without missing hours nothing is requested. Returns ({zone: hours filled}, {zone: error})."""
+    base, filled, failed, in_a_row = "https://www.smard.de/app/chart_data", {}, {}, 0
+    for z in zones:
+        missing = {h for h in range(start, end, HOUR) if h not in have[z]}
+        if not missing:
+            continue
+        if in_a_row == 2:              # SMARD is down as well: do not wait for every zone
+            failed[z] = "not asked, SMARD.de is not answering"
+            continue
+        f, n = SMARD[z], 0
+        try:
+            weeks = json.loads(get(f"{base}/{f}/DE/index_hour.json", tries=2, timeout=20))["timestamps"]
+            for i, w in enumerate(weeks):
+                until = weeks[i + 1] if i + 1 < len(weeks) else w + 8 * 86400_000
+                if not any(w <= h * 1000 < until for h in missing):
+                    continue
+                for ms, p in json.loads(get(f"{base}/{f}/DE/{f}_DE_hour_{w}.json", tries=2, timeout=20))["series"]:
+                    if p is not None and ms // 1000 in missing:
+                        acc.add(z, ms // 1000, p)
+                        missing.discard(ms // 1000)
+                        n += 1
+            in_a_row = 0
+        except Exception as e:  # noqa: BLE001 - one zone failing must not stop the rest
+            log(f"  smard {z}: {e}")
+            failed[z] = str(e)
+            in_a_row += 1
+        if n:
+            filled[z] = n
+    return filled, failed
 
 
 def fetch_ree(acc: Acc, start: date, end: date):
@@ -349,8 +394,29 @@ def main(full: bool = False):
             log(f"  FAILED: {ex}")
         status[src]["last_ok_utc"] = status[src]["checked_utc"] if status[src]["ok"] else old.get("status", {}).get(src, {}).get("last_ok_utc")
 
-    # merge with old data (new values win), trim to the window
+    # Energy-Charts zones: fill what is still missing from SMARD.de
     t_min = int(datetime.combine(cutoff, datetime.min.time(), timezone.utc).timestamp())
+    today_end, wanted_end = day_ahead_end(datetime.now(timezone.utc))
+    have = {}
+    for z in ec_zones:
+        oz = old_zones.get(z, {"t0": 0, "v": []})
+        have[z] = {oz["t0"] + i * HOUR for i, v in enumerate(oz["v"]) if v is not None} | set(acc.hourly(z))
+    filled, failed = fill_from_smard(acc, ec_zones, have, t_min, wanted_end)
+    if filled or failed:
+        log(f"smard backup: filled {filled or 'nothing'}" + (f", failed {list(failed)}" if failed else ""))
+    st, st_old = status["ec"], old.get("status", {}).get("ec", {})
+    behind = [z for z in ec_zones if today_end - HOUR not in have[z] | set(acc.hourly(z))]
+    if behind:                         # neither source has today's prices: say so on the site
+        why = st.get("error") or next(iter(failed.values()), "not published yet")
+        st.update(ok=False, error=f"no prices for today in {', '.join(behind)}: {why}"[:200],
+                  last_ok_utc=st_old.get("last_ok_utc"))
+    elif not st["ok"] and (filled or st_old.get("backup")):   # failed, but SMARD.de keeps it up to date
+        log(f"  Energy-Charts failed, SMARD.de covers it: {st.pop('error')}")
+        st.update(ok=True, last_ok_utc=st["checked_utc"], backup="SMARD.de")
+    elif filled:
+        st["backup"] = "SMARD.de"
+
+    # merge with old data (new values win), trim to the window
     zones_out = {}
     for z, (name, cc, region, src, market) in ZONES.items():
         merged: dict[int, float] = {}

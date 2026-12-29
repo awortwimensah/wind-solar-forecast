@@ -228,9 +228,9 @@
       Object.entries(f.sources).map(([k, s]) => {
         const zones = Object.entries(f.zones).filter(([, z]) => z.src === k).map(([c]) => c);
         const st = f.status?.[k];
-        return `<tr><td><a href="${s.url}" rel="noopener">${s.name}</a></td><td style="white-space:normal;text-align:left">${zones.join(', ')}</td><td>${s.license}</td>
-          <td>${st?.ok ? '<span class="down">● ok</span>' : `<span class="up" title="${(st?.error || '').replace(/"/g, '')}">● last ok ${st?.last_ok_utc || 'never'}</span>`}</td></tr>`;
-      }).join('') + `<tr><td>${f.fx?.source || 'Exchange rates'}</td><td style="text-align:left">currency conversion</td><td>free open access</td><td class="muted">${f.fx?.updated || ''}</td></tr></tbody>`;
+        return `<tr><td style="white-space:normal"><a href="${s.url}" rel="noopener">${s.name}</a></td><td style="white-space:normal;text-align:left">${zones.join(', ')}</td><td style="white-space:normal">${s.license}</td>
+          <td>${st?.ok ? `<span class="down">● ok</span>${st.backup ? ` <span class="muted">via ${st.backup}</span>` : ''}` : `<span class="up" title="${(st?.error || '').replace(/"/g, '')}">● last ok ${st?.last_ok_utc || 'never'}</span>`}</td></tr>`;
+      }).join('') + `<tr><td style="white-space:normal">${f.fx?.source || 'Exchange rates'}</td><td style="text-align:left">currency conversion</td><td>free open access</td><td class="muted">${f.fx?.updated || ''}</td></tr></tbody>`;
     render();
     // Chart.js is deferred: draw once it is ready
     if (!window.Chart) window.addEventListener('load', drawChart);

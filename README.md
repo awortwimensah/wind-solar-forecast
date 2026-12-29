@@ -70,10 +70,15 @@ December 2026. Prices are therefore collected **server side** by a GitHub Action
 `docs/data/prices.json`, which every page reads from its own domain. Each run refreshes the last 4 days and
 tomorrow, keeps 35 days of history, and keeps the old values of any source that fails.
 
+The ten Energy-Charts markets have an automatic backup: hours that are still missing after the Energy-Charts
+download (service down, old data, or a gap in the last 35 days) are filled from SMARD.de, which publishes the
+same day-ahead prices. Stored prices are never changed by the backup. The source table on the World prices page
+then shows "via SMARD.de"; if neither source delivers, it shows when they last worked.
+
 | Source | Markets | Licence |
 |---|---|---|
 | Energi Data Service (Energinet) | DE-LU, DK1, DK2, NO2, SE3, SE4 | CC BY 4.0 |
-| Energy-Charts / SMARD.de | AT, BE, CH, CZ, FR, HU, IT-North, NL, PL, SI (only zones whose data is CC BY are kept) | CC BY 4.0 |
+| Energy-Charts, backup: Bundesnetzagentur \| SMARD.de | AT, BE, CH, CZ, FR, HU, IT-North, NL, PL, SI (only zones whose data is CC BY are kept) | CC BY 4.0 |
 | Red Eléctrica (REE) | ES | free reuse with attribution |
 | Elexon BMRS market index | GB | BMRS data licence |
 | NYISO day-ahead LBMP | 4 New York zones | public market data |
